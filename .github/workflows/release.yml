@@ -1,19 +1,27 @@
-# Release pipeline: pushing a version tag (v0.0.1-beta, v0.2.0, v1.0.0-rc.1, …) builds the APK (for
-# 64-bit ARM phones) signed with the release key and makes it a draft GitHub release named after the
-# tag, with an empty "What's Changed" section. Fill that in on GitHub and publish the draft: it
-# becomes the latest release (betas too: while the app is in beta, every release is one).
+# Builds the phone app for both ARM architectures: arm64-v8a for 64-bit phones and armeabi-v7a
+# for 32-bit ones. Every push to main publishes a release for that commit with both APKs. Pushing
+# a version tag (v0.0.1-beta, v0.2.0, v1.0.0-rc.1, …) builds the same two APKs signed with the
+# release key and makes them a draft GitHub release named after the tag, with an empty "What's
+# Changed" section. Fill that in on GitHub and publish the draft: it becomes the latest release
+# (betas too: while the app is in beta, every release is one).
 #
-# A manual run (Actions › Release › Run workflow) is a dry run: it builds the APK at the version in
-# gradle.properties and keeps it as the run's artifact, and releases nothing.
+# A manual run (Actions › Release › Run workflow) is a dry run: it builds both APKs at the version
+# in gradle.properties and keeps them as the run's artifacts, and releases nothing.
+#
+# Signing: when the CAPCRAFT_KEYSTORE_* secrets are set, both APKs use that key. Without them a
+# main-branch build still publishes, signed with a cached debug key (marked as a prerelease and
+# in its notes) so CI is never blocked; add the secrets to make updates install over one another.
+# A tag build without the release key fails: a release is never signed with the debug key.
 #
 # The engine needs two native libraries a phone build cannot fetch from crates.io: FFmpeg, built
-# from source by src/scripts/ffmpeg-mobile.sh (cached, keyed by the script and the NDK), and the
-# sherpa-onnx runtime, fetched by src/scripts/sherpa-mobile.sh. src/scripts/mobile-env.sh then names
-# both for the build.
-name: Release
+# from source by src/scripts/ffmpeg-mobile.sh (cached per ABI, keyed by the script and the NDK),
+# and the sherpa-onnx runtime, fetched by src/scripts/sherpa-mobile.sh. src/scripts/mobile-env.sh
+# then names both for the build.
+name: Build & Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -34,15 +42,21 @@ env:
   NDK_VERSION: 29.0.14206865
 
 jobs:
-  apk:
-    name: APK
+  meta:
+    name: Version
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      title: ${{ steps.v.outputs.title }}
+      publish: ${{ steps.v.outputs.publish }}
+      draft: ${{ steps.v.outputs.draft }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
 
       - id: v
-        name: Resolve version
+        name: Resolve version and release
         run: |
           listed="$(sed -n 's/^capcraft\.version=//p' src/crates/capcraft-android/android/gradle.properties)"
           if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="$listed"; fi
@@ -55,8 +69,82 @@ jobs:
             echo "::error::the tag is v$v but gradle.properties says capcraft.version=$listed: set it (and capcraft.versionCode) before tagging"
             exit 1
           fi
-          echo "version=$v" >>"$GITHUB_OUTPUT"
-          echo "### v$v (\`${GITHUB_SHA::9}\`)" >>"$GITHUB_STEP_SUMMARY"
+          short="${GITHUB_SHA::7}"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # a manual run inspects the build, it publishes nothing
+            publish=false; tag=; title=; draft=false; prerelease=false
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            publish=true; tag="$GITHUB_REF_NAME"; title="$GITHUB_REF_NAME"; draft=true; prerelease=false
+          else
+            # every push to main: a prerelease for this commit, tagged with its short SHA
+            publish=true; tag="ci-$short"; title="CapCraft $v ($short)"; draft=false; prerelease=true
+          fi
+          {
+            echo "version=$v"
+            echo "tag=$tag"
+            echo "title=$title"
+            echo "publish=$publish"
+            echo "draft=$draft"
+            echo "prerelease=$prerelease"
+          } >>"$GITHUB_OUTPUT"
+          echo "### v$v (\`$short\`)" >>"$GITHUB_STEP_SUMMARY"
+
+  key:
+    name: Signing key
+    runs-on: ubuntu-24.04
+    outputs:
+      debug: ${{ steps.sign.outputs.debug }}
+    steps:
+      # Debug keys are not secret, and one kept between runs means this architecture's next APK
+      # still updates over the previous one when no release key is configured. The release key
+      # itself is never cached or uploaded: each build job decodes the secret on its own.
+      - id: debugkey
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/debug.p12
+          key: capcraft-debug-keystore-v1
+
+      - id: sign
+        name: Release key, or a stable debug key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CAPCRAFT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "debug=false" >>"$GITHUB_OUTPUT"
+          else
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::No release key: a release is never signed with the debug key (see README)"
+              exit 1
+            fi
+            if [ ! -f "$RUNNER_TEMP/debug.p12" ]; then
+              keytool -genkeypair -keystore "$RUNNER_TEMP/debug.p12" -storetype PKCS12 \
+                -alias androiddebugkey -storepass android -keypass android \
+                -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+            fi
+            echo "debug=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache/save@v5
+        if: steps.sign.outputs.debug == 'true' && steps.debugkey.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/debug.p12
+          key: capcraft-debug-keystore-v1
+
+  apk:
+    name: APK ${{ matrix.abi }}
+    needs: [meta, key]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
+    steps:
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v6
         with:
@@ -71,7 +159,7 @@ jobs:
         working-directory: src
         run: |
           rustup toolchain install
-          rustup target add aarch64-linux-android
+          rustup target add ${{ matrix.target }}
 
       - name: Install cargo-ndk and the Android NDK
         run: |
@@ -79,64 +167,74 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >>"$GITHUB_ENV"
 
+      # The key job made sure a stable debug key exists in the cache; a release key comes straight
+      # from the secret, into this job only.
+      - uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/debug.p12
+          key: capcraft-debug-keystore-v1
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CAPCRAFT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/signing.p12"
+          elif [ -f "$RUNNER_TEMP/debug.p12" ]; then
+            cp "$RUNNER_TEMP/debug.p12" "$RUNNER_TEMP/signing.p12"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/signing.p12" -storetype PKCS12 \
+              -alias androiddebugkey -storepass android -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
       # restored and saved as two steps, so the FFmpeg build is kept the moment it finishes,
       # whatever happens to the Rust build after it
       - name: FFmpeg for Android (cached)
         id: ffmpeg
         uses: actions/cache/restore@v5
         with:
-          path: src/vendor/ffmpeg/aarch64-linux-android
-          key: ffmpeg-aarch64-linux-android-${{ env.NDK_VERSION }}-${{ hashFiles('src/scripts/ffmpeg-mobile.sh') }}
+          path: src/vendor/ffmpeg/${{ matrix.target }}
+          key: ffmpeg-${{ matrix.target }}-${{ env.NDK_VERSION }}-${{ hashFiles('src/scripts/ffmpeg-mobile.sh') }}
       - name: FFmpeg for Android
         if: steps.ffmpeg.outputs.cache-hit != 'true'
-        run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
+        run: src/scripts/ffmpeg-mobile.sh ${{ matrix.target }}
       - name: FFmpeg for Android (save)
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: src/vendor/ffmpeg/aarch64-linux-android
+          path: src/vendor/ffmpeg/${{ matrix.target }}
           key: ${{ steps.ffmpeg.outputs.cache-primary-key }}
 
       - name: sherpa-onnx for Android
-        run: src/scripts/sherpa-mobile.sh aarch64-linux-android
+        run: src/scripts/sherpa-mobile.sh ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src
-          key: release-android
-
-      - name: Release key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.CAPCRAFT_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
-            echo "CAPCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo "::error::No release key: a release is never signed with the debug key"
-            exit 1
-          else
-            echo "::warning::No release key: this dry run is signed with the debug key"
-          fi
+          key: release-android-${{ matrix.abi }}
 
       - name: Build
         env:
-          VERSION: ${{ steps.v.outputs.version }}
-          CAPCRAFT_KEYSTORE_PASSWORD: ${{ secrets.CAPCRAFT_KEYSTORE_PASSWORD }}
-          CAPCRAFT_KEY_ALIAS: ${{ secrets.CAPCRAFT_KEY_ALIAS }}
-          CAPCRAFT_KEY_PASSWORD: ${{ secrets.CAPCRAFT_KEY_PASSWORD }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          CAPCRAFT_KEYSTORE: ${{ runner.temp }}/signing.p12
+          # the secrets when present; the cached debug key's fixed password and alias otherwise
+          CAPCRAFT_KEYSTORE_PASSWORD: ${{ secrets.CAPCRAFT_KEYSTORE_PASSWORD || 'android' }}
+          CAPCRAFT_KEY_ALIAS: ${{ secrets.CAPCRAFT_KEY_ALIAS || 'androiddebugkey' }}
+          CAPCRAFT_KEY_PASSWORD: ${{ secrets.CAPCRAFT_KEY_PASSWORD || 'android' }}
         run: |
           cd src
-          eval "$(scripts/mobile-env.sh aarch64-linux-android)"
+          eval "$(scripts/mobile-env.sh ${{ matrix.target }})"
           cd crates/capcraft-android/android
-          ./gradlew assembleRelease "-Pcapcraft.abis=arm64-v8a" "-Pcapcraft.version=$VERSION" --no-daemon
+          ./gradlew assembleRelease "-Pcapcraft.abis=${{ matrix.abi }}" "-Pcapcraft.version=$VERSION" --no-daemon
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/capcraft-android-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk \
+            "$GITHUB_WORKSPACE/dist/capcraft-android-$VERSION-${{ matrix.abi }}.apk"
 
       - name: APK
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
-          echo >>"$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
           for apk in dist/*.apk; do
             certs="$("$apksigner" verify --print-certs "$apk")"
             if [ "$GITHUB_REF_TYPE" = tag ] && grep -q "CN=Android Debug" <<<"$certs"; then
@@ -151,18 +249,18 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: release-apk
+          name: release-apk-${{ matrix.abi }}
           path: dist/*
           if-no-files-found: error
 
-      - name: Remove the release key
+      - name: Remove the signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.p12"
+        run: rm -f "$RUNNER_TEMP/signing.p12"
 
   release:
     name: GitHub Release
-    needs: apk
-    if: github.ref_type == 'tag'
+    needs: [meta, key, apk]
+    if: needs.meta.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -172,10 +270,52 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: release-apk
+          pattern: release-apk-*
           path: dist
+          merge-multiple: true
 
-      - name: Draft the release
+      - name: Publish the release
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          TITLE: ${{ needs.meta.outputs.title }}
+          DRAFT: ${{ needs.meta.outputs.draft }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+          DEBUG_SIGNED: ${{ needs.key.outputs.debug }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "## What's Changed" -- dist/*
-          echo "Draft **$GITHUB_REF_NAME** is ready: fill in What's Changed and publish it." >>"$GITHUB_STEP_SUMMARY"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "## What's Changed" > notes.md
+          else
+            {
+              echo "Automatic build of \`$GITHUB_SHA\` on \`main\`."
+              echo
+              gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.commit.message'
+              echo
+              echo "Commit: https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+              if [ "$DEBUG_SIGNED" = true ]; then
+                echo
+                echo "> **Debug-signed build.** Add the CapCraft signing secrets so later APKs update over this one."
+              fi
+            } > notes.md
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md
+          else
+            args=(--title "$TITLE" --notes-file notes.md)
+            [ "$DRAFT" = true ] && args+=(--draft)
+            [ "$PRERELEASE" = true ] && args+=(--prerelease)
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              args+=(--verify-tag)
+            else
+              args+=(--target "$GITHUB_SHA")
+            fi
+            gh release create "$TAG" "${args[@]}" -- dist/*.apk
+          fi
+
+          if [ "$DRAFT" = true ]; then
+            echo "Draft **$TAG** is ready: fill in What's Changed and publish it." >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "Released **$TAG** with both ARM APKs." >>"$GITHUB_STEP_SUMMARY"
+          fi
