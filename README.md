@@ -156,6 +156,16 @@ CapCraft for Android is in beta.
   eval "$(scripts/mobile-env.sh aarch64-linux-android)"
   ```
 * then enter `src/crates/capcraft-android/android` and run `./gradlew assembleRelease`.
+* For 32-bit ARM phones, fetch the same two libraries for `armv7-linux-androideabi`, evaluate its
+  environment, and name its ABI:
+  ```
+  scripts/ffmpeg-mobile.sh armv7-linux-androideabi
+  scripts/sherpa-mobile.sh armv7-linux-androideabi
+  eval "$(scripts/mobile-env.sh armv7-linux-androideabi)"
+  ./gradlew assembleRelease -Pcapcraft.abis=armeabi-v7a
+  ```
+  CI (`.github/workflows/release.yml`) builds both ABIs on every push to `main` and on every
+  version tag.
 
 Build time dependencies:
 
@@ -165,7 +175,7 @@ Build time dependencies:
   ```
       Linux or macOS (on Windows, WSL)
       rustup (it installs the Rust release rust-toolchain.toml names)
-      rustup target add aarch64-linux-android
+      rustup target add aarch64-linux-android armv7-linux-androideabi
       cargo install cargo-ndk --version 4.1.2 --locked
       Android SDK (API 37) and NDK 29.0.14206865
       JDK 17 or newer
@@ -174,6 +184,21 @@ Build time dependencies:
 </details>
 
 *Builds are only tested in WSL Ubuntu on Windows 11.*
+
+### Releases from CI
+
+`.github/workflows/release.yml` builds **both** `arm64-v8a` and `armeabi-v7a` APKs:
+
+* every push to `main` publishes a prerelease tagged `ci-<short-sha>` for that commit;
+* a `v*` tag (for example `v0.0.4-beta`) publishes a draft release named after the tag — fill in
+  its "What's Changed" and publish it;
+* a manual run is a dry run and only keeps the APKs as workflow artifacts.
+
+Set `CAPCRAFT_KEYSTORE_BASE64` (`base64 -w0 release.p12`), `CAPCRAFT_KEYSTORE_PASSWORD`,
+`CAPCRAFT_KEY_ALIAS` and `CAPCRAFT_KEY_PASSWORD` under
+*Settings → Secrets and variables → Actions* so both APKs are signed with your release key.
+Without them, `main` builds still publish, signed with a debug key (marked in the release notes);
+a tag build refuses to run rather than publish a debug-signed release.
 
 <br>
 

@@ -57,10 +57,19 @@ val cargoExecutable: String = run {
     providers.environmentVariable("CARGO").orNull ?: if (rustup.isFile) rustup.absolutePath else exe
 }
 
-/** Where sherpa-onnx's runtime libraries for arm64 are (src/scripts/sherpa-mobile.sh). */
-val sherpaLibDir: String =
-    providers.environmentVariable("SHERPA_ONNX_LIB_DIR").orNull
-        ?: File(cargoWorkspaceDir, "vendor/sherpa-onnx/jniLibs/arm64-v8a").absolutePath
+/**
+ * Where sherpa-onnx's runtime libraries are (src/scripts/sherpa-mobile.sh): one folder per ABI
+ * under `jniLibs`. `SHERPA_ONNX_LIB_DIR` names one ABI's folder, so its parent is the root.
+ */
+val sherpaLibsDir: String = run {
+    val configured = providers.environmentVariable("SHERPA_ONNX_LIB_DIR").orNull?.let(::File)
+    when {
+        configured == null -> File(cargoWorkspaceDir, "vendor/sherpa-onnx/jniLibs").absolutePath
+        configured.name in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") ->
+            (configured.parentFile ?: configured).absolutePath
+        else -> configured.absolutePath
+    }
+}
 
 /** Builds `libcapcraft_android.so` (release profile) for each ABI with cargo-ndk. */
 abstract class CargoNdkBuild : DefaultTask() {
@@ -70,12 +79,11 @@ abstract class CargoNdkBuild : DefaultTask() {
     @get:Input abstract val ndkDir: Property<String>
     @get:Input abstract val abis: ListProperty<String>
     @get:Input abstract val apiLevel: Property<Int>
-    @get:Input abstract val runtimeLibs: Property<String>
+    @get:Input abstract val sherpaLibsRoot: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
     fun build() {
-        val targets = abis.get().flatMap { listOf("-t", it) }
         val out = outputDir.get().asFile.absolutePath
         // Reproducible: the library mustn't hold the paths it was built in.
         val cargoHome = System.getenv("CARGO_HOME")?.takeIf { it.isNotBlank() } ?: File(System.getProperty("user.home"), ".cargo").absolutePath
@@ -83,23 +91,39 @@ abstract class CargoNdkBuild : DefaultTask() {
             "--remap-path-prefix=${File(workspaceDir.get()).absolutePath}=/capcraft",
             "--remap-path-prefix=$cargoHome=/cargo",
         )
-        execOperations.exec {
-            workingDir(workspaceDir.get())
-            environment("ANDROID_NDK_HOME", ndkDir.get())
-            environment("CARGO_ENCODED_RUSTFLAGS", remap.joinToString("\u001f"))
-            commandLine(
-                listOf(cargo.get(), "ndk") + targets +
-                    listOf("--platform", apiLevel.get().toString(), "-o", out, "build", "--release", "-p", "capcraft-android", "--lib"),
-            )
+        val sherpaRoot = File(sherpaLibsRoot.get())
+        // One cargo call per ABI: sherpa-onnx's build script is told its libraries' folder through
+        // a single environment variable, and each ABI's folder is different. A multi-ABI build
+        // still produces one folder per ABI under `out`.
+        for (abi in abis.get()) {
+            val sherpa = File(sherpaRoot, abi)
+            require(sherpa.isDirectory) {
+                "no sherpa-onnx libraries for $abi in $sherpaRoot: run src/scripts/sherpa-mobile.sh for it"
+            }
+            execOperations.exec {
+                workingDir(workspaceDir.get())
+                environment("ANDROID_NDK_HOME", ndkDir.get())
+                environment("CARGO_ENCODED_RUSTFLAGS", remap.joinToString("\u001f"))
+                environment("SHERPA_ONNX_LIB_DIR", sherpa.absolutePath)
+                // ort publishes no ONNX Runtime for 32-bit ARM (nor the emulator's x86_64), so
+                // those link sherpa-onnx's copy - the version whose API ort asks for - dynamically.
+                if (abi == "armeabi-v7a" || abi == "x86_64") {
+                    environment("ORT_LIB_LOCATION", sherpa.absolutePath)
+                    environment("ORT_PREFER_DYNAMIC_LINK", "1")
+                }
+                commandLine(
+                    listOf(cargo.get(), "ndk", "-t", abi) +
+                        listOf("--platform", apiLevel.get().toString(), "-o", out, "build", "--release", "-p", "capcraft-android", "--lib"),
+                )
+            }
         }
         // cargo-ndk copies every shared library cargo left behind; the app ships its own library
         // and the runtime libraries sherpa-onnx needs (its C API, ONNX Runtime, libc++).
         val keep = setOf("libcapcraft_android.so")
         File(out).walk().filter { it.isFile && it.name !in keep }.forEach { it.delete() }
-        val runtime = File(runtimeLibs.get())
-        if (runtime.isDirectory && "arm64-v8a" in abis.get()) {
-            runtime.listFiles { f -> f.extension == "so" }.orEmpty().forEach { lib ->
-                lib.copyTo(File(out, "arm64-v8a/${lib.name}"), overwrite = true)
+        for (abi in abis.get()) {
+            File(sherpaRoot, abi).listFiles { f -> f.extension == "so" }.orEmpty().forEach { lib ->
+                lib.copyTo(File(out, "$abi/${lib.name}"), overwrite = true)
             }
         }
     }
@@ -314,7 +338,7 @@ androidComponents {
             ndkDir.set(androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath })
             abis.set(rustAbis)
             apiLevel.set(minApi)
-            runtimeLibs.set(sherpaLibDir)
+            sherpaLibsRoot.set(sherpaLibsDir)
             // cargo knows what changed
             outputs.upToDateWhen { false }
         }

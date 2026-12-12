@@ -3,6 +3,7 @@
 # libraries k2-fsa publishes, which the app carries with it.
 #
 #   scripts/sherpa-mobile.sh aarch64-linux-android [out-dir]
+#   scripts/sherpa-mobile.sh armv7-linux-androideabi [out-dir] (32-bit ARM phones)
 #   scripts/sherpa-mobile.sh x86_64-linux-android [out-dir]   (the emulator's, never shipped)
 #   scripts/sherpa-mobile.sh aarch64-apple-ios     [out-dir]
 #
@@ -19,17 +20,22 @@
 # app bundle embeds; SHERPA_ONNX_LIB_DIR is its device slice.
 set -euo pipefail
 
-target=${1:?target triple: aarch64-linux-android, x86_64-linux-android or aarch64-apple-ios}
+target=${1:?target triple: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android or aarch64-apple-ios}
 workspace=$(cd "$(dirname "$0")/.." && pwd)
 version=$(grep -A1 'name = "sherpa-onnx-sys"' "$workspace/Cargo.lock" | sed -n 's/^version = "\(.*\)"/\1/p')
 release=https://github.com/k2-fsa/sherpa-onnx/releases/download
 
 case "$target" in
-  aarch64-linux-android|x86_64-linux-android)
+  aarch64-linux-android|armv7-linux-androideabi|x86_64-linux-android)
     out=${2:-$workspace/vendor/sherpa-onnx}
-    # The ABI's folder, as Android names it.
-    abi=arm64-v8a
-    [ "$target" = x86_64-linux-android ] && abi=x86_64
+    # The ABI's folder, as Android names it, and the target its runtime
+    # libraries are filed under in the NDK's sysroot (armv7's is not the
+    # Rust triple's name).
+    case "$target" in
+      aarch64-linux-android) abi=arm64-v8a; ndk_target=aarch64-linux-android ;;
+      armv7-linux-androideabi) abi=armeabi-v7a; ndk_target=arm-linux-androideabi ;;
+      x86_64-linux-android) abi=x86_64; ndk_target=x86_64-linux-android ;;
+    esac
     ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}
     if [ -z "$ndk" ]; then
       sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}
@@ -48,7 +54,7 @@ case "$target" in
     # The C API and its runtime are what the engine loads; the JNI and
     # C++ bindings are for other languages.
     rm -f "$out/jniLibs/$abi/libsherpa-onnx-jni.so" "$out/jniLibs/$abi/libsherpa-onnx-cxx-api.so"
-    cp "$ndk/toolchains/llvm/prebuilt/$host_tag/sysroot/usr/lib/$target/libc++_shared.so" \
+    cp "$ndk/toolchains/llvm/prebuilt/$host_tag/sysroot/usr/lib/$ndk_target/libc++_shared.so" \
       "$out/jniLibs/$abi/"
     echo "sherpa-onnx for Android is in $out/jniLibs"
     echo "  export SHERPA_ONNX_LIB_DIR=$out/jniLibs/$abi"
