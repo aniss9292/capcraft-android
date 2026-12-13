@@ -272,8 +272,11 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
         val boxH = with(density) { maxHeight.toPx() }
         val aspect = t.width.toFloat() / t.height.toFloat().coerceAtLeast(1f)
         val (shownW, shownH) = if (boxW / boxH > aspect) (boxH * aspect) to boxH else boxW to (boxW / aspect)
-        // the frame the engine draws: the shown size, at most 1080 on its short side
-        val cap = min(1f, 1080f / min(shownW, shownH).coerceAtLeast(1f))
+        // the frame the engine draws: the shown size, at most 1080 on its short side. A 32-bit
+        // phone is short of address space rather than of pixels, and draws its preview at 720:
+        // what is saved is the decode, the composite and the copy to a bitmap, every frame.
+        val limit = if (android.os.Process.is64Bit()) 1080f else 720f
+        val cap = min(1f, limit / min(shownW, shownH).coerceAtLeast(1f))
         val frameW = ((shownW * cap).roundToInt() / 2 * 2).coerceAtLeast(2)
         val frameH = ((shownH * cap).roundToInt() / 2 * 2).coerceAtLeast(2)
         val image = rememberFrames(vm, frameW, frameH)
@@ -363,7 +366,9 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
             fun timeOf(frame: Long) = (4 * frame + 1) * den * 1_000_000L / (4 * num)
             suspend fun make(frame: Long): Bitmap? {
                 val pic = withContext(Threads.preview) {
-                    runCatching { s.frame(timeOf(frame), width.toUInt(), height.toUInt(), Motion.PLAYING) }.getOrNull()
+                    runCatching { s.frame(timeOf(frame), width.toUInt(), height.toUInt(), Motion.PLAYING) }
+                        .onFailure { android.util.Log.w("CapCraft", "the preview frame $frame failed", it) }
+                        .getOrNull()
                 } ?: return null
                 val b = pic.intoBitmap(buffers.take()) ?: return null
                 buffers.put(b)
@@ -403,7 +408,9 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
             suspend fun show(at: Long, motion: Motion) {
                 val started = System.nanoTime()
                 val pic = withContext(Threads.preview) {
-                    runCatching { s.frame(at, width.toUInt(), height.toUInt(), motion) }.getOrNull()
+                    runCatching { s.frame(at, width.toUInt(), height.toUInt(), motion) }
+                        .onFailure { android.util.Log.w("CapCraft", "the preview frame at $at failed", it) }
+                        .getOrNull()
                 } ?: return
                 if (motion == Motion.SCRUBBING) meter.add(started)
                 val b = pic.intoBitmap(buffers.take()) ?: return

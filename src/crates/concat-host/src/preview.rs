@@ -145,6 +145,29 @@ impl Monitor {
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .shrink_pool(0.25);
         }
+        // The frames drawn without a window - the phone's preview - are
+        // drawn on the headless compositor, which has its own pool.
+        concat_export::headless_shrink_pool(0.25);
+    }
+
+    /// Gives the memory back: the cached frames, the warm decoders, the
+    /// frames held ahead of the playhead and the GPU's own textures. For
+    /// when the system asks the process for its memory, or the editor
+    /// leaves the screen.
+    ///
+    /// The adopted proxies and scrub copies are kept: they are files on
+    /// disk, not memory, and forgetting them makes a later scrub read the
+    /// original at its own size - the expensive thing they were made to
+    /// avoid.
+    pub fn trim(&self) {
+        self.pool.clear_pixels();
+        crate::scheduler().clear_pins();
+        concat_export::headless_shrink_pool(0.25);
+        self.forget_plan();
+        self.early
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clear();
     }
 
     /// A compositor of its own on the window's device, for work off the

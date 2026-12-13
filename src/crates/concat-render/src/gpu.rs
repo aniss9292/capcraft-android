@@ -675,14 +675,28 @@ struct PooledTexture {
 /// chips - and on a virtual GPU they come out of system memory beside the
 /// frame cache, so half that; on the software adapter they are system
 /// memory outright, so a quarter.
+///
+/// A phone is not a workstation. There the textures are system memory
+/// beside the decoders' own buffers, the frame cache and the compositor's
+/// readback, and on a 32-bit process the address space that holds them is a
+/// few gigabytes shared with the graphics driver - so a budget a desktop's
+/// integrated graphics would be given is a budget the phone cannot honour,
+/// and the process dies before the pool fills.
 pub fn pool_budget_for(device: wgpu::DeviceType) -> u64 {
     const MB: u64 = 1024 * 1024;
-    match device {
+    let budget = match device {
         wgpu::DeviceType::DiscreteGpu => 512 * MB,
         wgpu::DeviceType::Cpu => 128 * MB,
         wgpu::DeviceType::IntegratedGpu
         | wgpu::DeviceType::VirtualGpu
         | wgpu::DeviceType::Other => 256 * MB,
+    };
+    if cfg!(target_pointer_width = "32") {
+        budget.min(64 * MB)
+    } else if cfg!(target_os = "android") {
+        budget.min(96 * MB)
+    } else {
+        budget
     }
 }
 
@@ -695,8 +709,14 @@ const REVEAL_CACHE: usize = 64;
 
 /// And at most this many textures, whatever their size: many small
 /// distinct frames - a title's layers, masks - would otherwise pile up
-/// under the byte budget for as long as none of them is a megabyte.
-const POOL_TEXTURES: usize = 1024;
+/// under the byte budget for as long as none of them is a megabyte. A
+/// phone keeps fewer: each texture is a driver allocation with its own
+/// overhead, and there the address space is short.
+const POOL_TEXTURES: usize = if cfg!(target_pointer_width = "32") {
+    128
+} else {
+    1024
+};
 
 /// The reusable output target and its readback buffer, for one output size.
 struct Target {

@@ -700,8 +700,9 @@ impl ReaderPool {
     }
 
     /// 512 MB of frames, eight warm readers - enough for a busy timeline.
+    /// On a phone the share is smaller; see [`ReaderPool::sized_for`].
     pub fn with_defaults() -> Self {
-        Self::new(512 * 1024 * 1024, 8)
+        Self::sized_for(None)
     }
 
     /// The frame cache a machine with `total_memory` bytes of RAM gets: a
@@ -709,11 +710,27 @@ impl ReaderPool {
     /// machine, a gigabyte from 16 GB up. A fixed 512 MB was a sixteenth of
     /// a small laptop's memory and a thirtieth of an editing workstation's.
     /// Unknown memory gets the 512 MB the pool always had.
+    ///
+    /// A phone is not a workstation, and a 32-bit process least of all: its
+    /// address space is a few gigabytes shared with the graphics driver,
+    /// the decoders and the system's own libraries, so a cache sized from
+    /// the phone's physical RAM is a budget the process cannot honour - the
+    /// allocation fails, or the system kills the process, long before the
+    /// cache fills. There the budget is small and fixed; on 64-bit Android
+    /// it is a quarter of what a desktop gets, which a phone can still
+    /// afford.
     pub fn frame_budget(total_memory: Option<u64>) -> usize {
         const MB: u64 = 1024 * 1024;
         let bytes = match total_memory {
             Some(total) => (total / 16).clamp(256 * MB, 1024 * MB),
             None => 512 * MB,
+        };
+        let bytes = if cfg!(target_pointer_width = "32") {
+            64 * MB
+        } else if cfg!(target_os = "android") {
+            bytes.min(128 * MB)
+        } else {
+            bytes
         };
         usize::try_from(bytes).unwrap_or(usize::MAX)
     }
@@ -721,8 +738,21 @@ impl ReaderPool {
     /// A pool sized for a machine with `total_memory` bytes of RAM; see
     /// [`ReaderPool::frame_budget`]. Eight warm readers at most, and those
     /// not asked for in a while are closed by [`ReaderPool::close_idle`].
+    ///
+    /// A warm decoder is not cheap: it holds the codec's own buffers, the
+    /// hardware decoder's buffers with it, and a 4K one holds a great deal.
+    /// Eight of them is a workstation's worth, so a phone keeps fewer - and
+    /// a 32-bit process, whose address space is the scarce thing, fewer
+    /// still.
     pub fn sized_for(total_memory: Option<u64>) -> Self {
-        Self::new(Self::frame_budget(total_memory), 8)
+        let readers = if cfg!(target_pointer_width = "32") {
+            3
+        } else if cfg!(target_os = "android") {
+            4
+        } else {
+            8
+        };
+        Self::new(Self::frame_budget(total_memory), readers)
     }
 
     /// Closes the warm readers nobody has asked for in `idle`, and that no
@@ -1348,6 +1378,26 @@ impl ReaderPool {
     /// Drops every warm reader, cached frame and adopted proxy - for when
     /// the media set changes wholesale, like closing a project.
     pub fn clear(&self) {
+        self.clear_pixels();
+        if let Ok(mut proxies) = self.proxies.lock() {
+            proxies.clear();
+        }
+        if let Ok(mut scrubs) = self.scrubs.lock() {
+            scrubs.clear();
+        }
+    }
+
+    /// Drops every warm reader and every cached frame, but keeps the
+    /// adopted proxies and scrub copies: for when the memory is wanted
+    /// back - the system asking the process for it, the editor leaving the
+    /// screen.
+    ///
+    /// The scrub copies are kept because they are the cheap way back into a
+    /// video: a caller that has seen one does not make it again, so
+    /// forgetting the copy here - while the caller still believes it has
+    /// one - leaves the caller reading the original at its own size, which
+    /// is the expensive thing the copy was made to avoid.
+    pub fn clear_pixels(&self) {
         if let Ok(mut readers) = self.readers.lock() {
             readers.warm.clear();
         }
@@ -1361,12 +1411,6 @@ impl ReaderPool {
         if let Ok(mut cache) = self.treated.lock() {
             let budget = cache.budget;
             *cache = FrameCache::new(budget);
-        }
-        if let Ok(mut proxies) = self.proxies.lock() {
-            proxies.clear();
-        }
-        if let Ok(mut scrubs) = self.scrubs.lock() {
-            scrubs.clear();
         }
     }
 }
@@ -1463,6 +1507,26 @@ pub(crate) mod tests {
         );
         assert_eq!(level_for((1080, 1920), (270, 480)), (270, 480));
         assert_eq!(level_for((7, 5), (2, 2)), (2, 2), "even, and at least two");
+    }
+
+    /// A 4K source fitted into a portrait preview is read at a quarter of
+    /// its own size, not whole. The cover is the source's fitted size - the
+    /// band it is drawn in - and a cover of the whole output asked for the
+    /// file's own size: a 4K video decoded in full for a 1080-wide
+    /// preview, and a 12-megapixel photograph likewise, which is the memory
+    /// a phone cannot spare.
+    #[test]
+    fn a_fitted_source_is_read_at_its_fitted_level() {
+        assert_eq!(
+            level_for((3840, 2160), (1080, 608)),
+            (1920, 1080),
+            "a 4K landscape video in a portrait preview"
+        );
+        assert_eq!(
+            level_for((4000, 3000), (1080, 810)),
+            (2000, 1500),
+            "a 12-megapixel photograph in a portrait preview"
+        );
     }
 
     #[test]
@@ -1632,10 +1696,25 @@ pub(crate) mod tests {
     /// is fitted and treated as before, `any_size` notwithstanding.
     /// The frame cache is a sixteenth of the machine's memory, held
     /// between 256 MB and 1 GB, and the old 512 MB when memory is unknown.
+    /// On a phone it is a quarter of that, and on a 32-bit process it is
+    /// fixed and small: the address space, not the machine's memory, is
+    /// what runs out there.
     #[test]
     fn the_frame_cache_is_sized_to_the_machine() {
         const GB: u64 = 1024 * 1024 * 1024;
         let mb = |bytes: usize| bytes / (1024 * 1024);
+        if cfg!(target_pointer_width = "32") {
+            assert_eq!(mb(ReaderPool::frame_budget(Some(2 * GB))), 64);
+            assert_eq!(mb(ReaderPool::frame_budget(Some(128 * GB))), 64);
+            assert_eq!(mb(ReaderPool::frame_budget(None)), 64);
+            return;
+        }
+        if cfg!(target_os = "android") {
+            assert_eq!(mb(ReaderPool::frame_budget(Some(2 * GB))), 128);
+            assert_eq!(mb(ReaderPool::frame_budget(Some(128 * GB))), 128);
+            assert_eq!(mb(ReaderPool::frame_budget(None)), 128);
+            return;
+        }
         assert_eq!(mb(ReaderPool::frame_budget(Some(2 * GB))), 256);
         assert_eq!(mb(ReaderPool::frame_budget(Some(8 * GB))), 512);
         assert_eq!(mb(ReaderPool::frame_budget(Some(16 * GB))), 1024);

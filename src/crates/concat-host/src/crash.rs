@@ -257,6 +257,15 @@ mod platform {
                 target_arch = "aarch64"
             ))]
             return Some((*context).uc_mcontext.pc as usize);
+            // 32-bit ARM keeps the program counter in the register set as
+            // it was at the fault: without this the crash line had no
+            // module and no offset on an armeabi-v7a phone, which is the
+            // one place that needed them.
+            #[cfg(all(
+                any(target_os = "linux", target_os = "android"),
+                target_arch = "arm"
+            ))]
+            return Some((*context).uc_mcontext.arm_pc as usize);
             #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
             return (*context)
                 .uc_mcontext

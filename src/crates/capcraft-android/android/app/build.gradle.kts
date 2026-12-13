@@ -90,6 +90,13 @@ abstract class CargoNdkBuild : DefaultTask() {
         val remap = listOf(
             "--remap-path-prefix=${File(workspaceDir.get()).absolutePath}=/capcraft",
             "--remap-path-prefix=$cargoHome=/cargo",
+            // Every library the APK carries is linked for 16 KB pages, as FFmpeg's already is
+            // (ffmpeg-mobile.sh): a phone whose kernel uses them refuses a library aligned to
+            // 4 KB. The flags are given as CARGO_ENCODED_RUSTFLAGS rather than RUSTFLAGS
+            // because cargo reads the latter whole and ignores the target's own flags when
+            // it is set - which dropped this one, and with it the alignment.
+            "-C",
+            "link-arg=-Wl,-z,max-page-size=16384",
         )
         val sherpaRoot = File(sherpaLibsRoot.get())
         // One cargo call per ABI: sherpa-onnx's build script is told its libraries' folder through

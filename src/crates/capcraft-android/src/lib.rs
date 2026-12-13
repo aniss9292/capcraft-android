@@ -51,6 +51,7 @@ pub mod loudness;
 pub mod motionblur;
 pub mod pauses;
 pub mod playback;
+pub mod prefetch;
 pub mod reframe;
 mod scrubs;
 pub mod session;
@@ -101,6 +102,8 @@ pub(crate) struct Context {
     pub titles: Titles,
     /// The monitor: decoded frames stay warm between scrubs.
     pub monitor: concat_host::preview::Monitor,
+    /// The thread that decodes ahead of the playhead.
+    pub prefetch: crate::prefetch::Prefetcher,
     /// The one export that may run at a time.
     pub exporter: concat_host::export::Exporter,
     /// Sound, once started.
@@ -156,12 +159,14 @@ pub fn init(files_dir: String, cache_dir: String) -> Result<(), MobileError> {
     // the looks imported before, beside the built-in filters
     looks::install(&dirs);
     let titles = Titles::new(&dirs);
+    let monitor = concat_host::preview::Monitor::new();
     let _ = CONTEXT.set(Context {
         dirs,
         projects,
         cache,
         titles,
-        monitor: concat_host::preview::Monitor::new(),
+        prefetch: crate::prefetch::Prefetcher::start(monitor.clone()),
+        monitor,
         exporter: concat_host::export::Exporter::new(),
         playback: Mutex::new(None),
     });
@@ -194,12 +199,17 @@ pub fn engine_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-/// Gives back memory kept for later - decoded frames, readers - for when the
-/// editor closes or the system asks the app to use less.
+/// Gives back memory kept for later - decoded frames, readers, the GPU's
+/// own textures - for when the editor closes or the system asks the app to
+/// use less.
+///
+/// The scrub copies are kept: they are files on disk, not memory, and the
+/// session has already seen them, so forgetting them here would make the
+/// next scrub read the original at its own size.
 #[uniffi::export]
 pub fn trim_memory() {
     if let Ok(context) = context() {
-        context.monitor.clear();
+        context.monitor.trim();
     }
 }
 

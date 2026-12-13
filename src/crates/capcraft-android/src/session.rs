@@ -1175,8 +1175,10 @@ impl MobileSession {
             Motion::Scrubbing => 0,
         };
         if ahead > 0 {
-            let monitor = context.monitor.clone();
-            std::thread::spawn(move || monitor.prefetch(clips, &settings, spec, ahead));
+            // One thread carries these out, and the newest request is the
+            // one that counts: a thread for each frame would be sixty a
+            // second, and the last of them might not be created at all.
+            context.prefetch.ask(clips, settings, spec, ahead);
         }
         Ok(Picture {
             width,

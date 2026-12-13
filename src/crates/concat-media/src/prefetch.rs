@@ -37,6 +37,23 @@ use crate::pool::{FrameRequest, ReaderPool};
 /// after its frame is due, small enough that a seek wastes little.
 pub const AHEAD: u32 = 8;
 
+/// How many bytes of decoded frames may be held ahead of the playhead.
+/// The frames are held outside the pool's own budget - the pool does not
+/// know about them - so this limit is their own: without it a backwards
+/// seek, which never "passes" the frames ahead of the old position, kept
+/// them for good, and a phone's address space filled with pictures nobody
+/// was going to see.
+const PINNED_BYTES: usize = if cfg!(target_pointer_width = "32") {
+    16 * 1024 * 1024
+} else {
+    64 * 1024 * 1024
+};
+
+/// How many instants may be held ahead at once, whatever their size: the
+/// frames are decoded at the source's own level, so a few small ones are
+/// as cheap as one big one, and this keeps the list itself short.
+const PINNED_INSTANTS: usize = 32;
+
 /// How far a cursor may move on from the last one, in its own direction
 /// and at its own rate, and still be the same playback: its queue is kept
 /// and added to, not thrown away. Further is a seek.
@@ -308,7 +325,15 @@ impl Prefetcher {
         // between them and queued twice.
         let held: Vec<i64> = {
             let mut pinned = lock(&self.shared.pinned);
-            pinned.retain(|(time, _)| !cursor.passed(*time, frame_seconds));
+            if continues {
+                pinned.retain(|(time, _)| !cursor.passed(*time, frame_seconds));
+            } else {
+                // A jump makes every held frame stale. The frames ahead of
+                // the old position are never "passed" by a cursor that has
+                // gone back - the transport always says forward - so they
+                // would otherwise be held for good.
+                pinned.clear();
+            }
             pinned.iter().map(|(time, _)| index(*time)).collect()
         };
         if !continues {
@@ -335,7 +360,9 @@ impl Prefetcher {
                         .filter_map(|request| shared.pool.frame(request).ok())
                         .collect();
                     if current() {
-                        lock(&shared.pinned).push((moment.time, frames));
+                        let mut pinned = lock(&shared.pinned);
+                        pinned.push((moment.time, frames));
+                        trim_pins(&mut pinned);
                     }
                 }
                 if current() {
@@ -377,6 +404,14 @@ impl Prefetcher {
             .collect()
     }
 
+    /// Forgets every frame held ahead of the playhead: for when the memory
+    /// is wanted back - the editor leaving the screen, the system asking
+    /// for the memory, a project closing. The frames themselves are in the
+    /// pool's cache as well, and go when that is cleared.
+    pub fn clear_pins(&self) {
+        lock(&self.shared.pinned).clear();
+    }
+
     /// Blocks until every queued job has run. For tests and for a caller
     /// that must know the pool is warm; the window never waits here.
     pub fn drain(&self) {
@@ -400,6 +435,26 @@ impl Drop for Prefetcher {
         }
         drop(queue);
         self.lane.ready.notify_all();
+    }
+}
+
+/// Keeps the frames held ahead within their budget, dropping the oldest
+/// first: they are held in the order they were decoded, so the oldest is
+/// the one furthest behind the playhead and the one to lose.
+fn trim_pins(pinned: &mut Vec<(f64, Vec<Arc<Frame>>)>) {
+    fn size(frames: &[Arc<Frame>]) -> usize {
+        frames
+            .iter()
+            .map(|frame| frame.pixels().len())
+            .sum::<usize>()
+    }
+    let mut bytes: usize = pinned.iter().map(|(_, frames)| size(frames)).sum();
+    while bytes > PINNED_BYTES || pinned.len() > PINNED_INSTANTS {
+        let Some((_, frames)) = pinned.first() else {
+            break;
+        };
+        bytes = bytes.saturating_sub(size(frames));
+        pinned.remove(0);
     }
 }
 

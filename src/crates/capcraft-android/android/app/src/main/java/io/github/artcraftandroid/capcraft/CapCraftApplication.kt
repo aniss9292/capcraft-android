@@ -37,7 +37,20 @@ class CapCraftApplication : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && engineLoaded) {
+        // Every level the system raises while the editor is on screen, not
+        // only the one that comes when the app is hidden: the running-low
+        // levels are the ones a phone raises when the preview's memory is
+        // too much, and the engine can give its pictures back before the
+        // system kills the process for them.
+        val wanted = level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE
+        if (wanted && engineLoaded) {
+            scope.launch { runCatching { trimMemory() } }
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (engineLoaded) {
             scope.launch { runCatching { trimMemory() } }
         }
     }

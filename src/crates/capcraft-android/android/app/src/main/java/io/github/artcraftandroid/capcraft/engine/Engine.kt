@@ -34,8 +34,16 @@ fun Picture.intoBitmap(into: Bitmap?): Bitmap? {
     val w = width.toInt()
     val h = height.toInt()
     if (w <= 0 || h <= 0 || rgba.size < w * h * 4) return null
-    val b = if (into != null && !into.isRecycled && into.isMutable && into.width == w && into.height == h) into
-    else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    // A bitmap the phone cannot give us is the phone saying no, not a
+    // failure to report: without this the preview throws on the way to the
+    // screen and the app goes down with it.
+    val b = try {
+        if (into != null && !into.isRecycled && into.isMutable && into.width == w && into.height == h) into
+        else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    } catch (error: OutOfMemoryError) {
+        android.util.Log.w("CapCraft", "the preview bitmap ($w x $h) would not fit in memory", error)
+        return null
+    }
     // ARGB_8888 keeps its bytes in memory as R, G, B, A: the engine's order
     b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba, 0, w * h * 4))
     return b

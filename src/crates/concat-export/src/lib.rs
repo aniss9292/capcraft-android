@@ -1694,12 +1694,29 @@ fn recovered(losses: u32, hdr: bool) -> Result<WgpuCompositor, String> {
     Ok(compositor)
 }
 
+/// The compositor the frames drawn without a window are drawn on: made
+/// once and kept, since making a device is far slower than drawing one
+/// small frame on it.
+static HEADLESS: std::sync::OnceLock<Option<std::sync::Mutex<WgpuCompositor>>> =
+    std::sync::OnceLock::new();
+
+/// Lets the headless compositor's pool go down to `share` of its budget:
+/// for when the memory is wanted back - the editor leaving the screen, the
+/// system asking the process for it. The window's own compositor has its
+/// own shrink; this is the one the API and the phone draw with.
+pub fn headless_shrink_pool(share: f64) {
+    let Some(Some(slot)) = HEADLESS.get() else {
+        return;
+    };
+    let Ok(mut gpu) = slot.lock() else {
+        return;
+    };
+    gpu.shrink_pool(share);
+}
+
 /// A compositor for the frames drawn without a window: the API's and the
-/// command line's previews. Made once and kept, since making a device is
-/// far slower than drawing one small frame on it.
+/// command line's previews.
 fn headless<T>(draw: impl FnOnce(&mut WgpuCompositor) -> T) -> Result<T, String> {
-    static HEADLESS: std::sync::OnceLock<Option<std::sync::Mutex<WgpuCompositor>>> =
-        std::sync::OnceLock::new();
     // A machine with nothing to draw on stays so for the process; why is
     // in the log above this line, adapter by adapter.
     let slot = HEADLESS
@@ -2481,7 +2498,15 @@ fn frame_request(
     reading: concat_media::Reading,
 ) -> concat_media::FrameRequest {
     concat_media::FrameRequest::new(&layer.media, layer.source_time, width, height)
-        .covering(plan.width.max(width), plan.height.max(height))
+        // The cover is the size the *whole* picture would have at the scale
+        // asked for, which is what `decode_sizes` already holds: the
+        // contain-fitted source, or - for a cropped or stabilised clip - the
+        // whole source at the scale the kept part is fitted at. It is not
+        // the output's size: a landscape source fitted into a portrait
+        // output is drawn in a band, and covering the whole output asked
+        // for the source's own size - a 4K file decoded in full for a
+        // 1080-wide preview, which is the memory a phone cannot spare.
+        .covering(width, height)
         .as_still(still)
         .reading(reading)
         .in_range(plan.built.ranges.get(&layer.clip).copied())

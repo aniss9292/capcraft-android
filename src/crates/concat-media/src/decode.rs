@@ -902,12 +902,24 @@ impl Decoder {
         // scrub waited 400 ms for its frame. Frame threads for that walk,
         // slice threads for files cut into slices; zero lets the codec
         // count, and a caller working in the background says how many.
+        //
+        // On a phone that is too many. Several decoders run at once - the
+        // one under the playhead, the prefetcher's, the one writing the
+        // scrub copy - and each asking for every core is a machine running
+        // three times its own speed: the preview drops frames, the phone
+        // heats, and on a 32-bit process every thread is an address space
+        // of its own. Two threads a decoder is what a phone can spare.
+        let threads = if options.threads == 0 && cfg!(target_os = "android") {
+            2
+        } else {
+            options.threads
+        };
         // SAFETY: the context is not opened yet, which is when threading is
         // set, and both fields are plain integers.
         unsafe {
             let raw = context.as_mut_ptr();
             (*raw).thread_type = ffmpeg::sys::FF_THREAD_FRAME | ffmpeg::sys::FF_THREAD_SLICE;
-            (*raw).thread_count = i32::from(options.threads);
+            (*raw).thread_count = i32::from(threads);
         }
         let (accelerated, named) = match codec {
             Codec::Software => (None, None),
