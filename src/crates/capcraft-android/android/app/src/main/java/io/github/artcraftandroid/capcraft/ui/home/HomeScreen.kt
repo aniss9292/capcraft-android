@@ -1065,6 +1065,34 @@ private fun MeTab(onLicences: () -> Unit, onAbout: () -> Unit, onCleared: (Strin
 private fun appVersion(context: android.content.Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
 
+/**
+ * Writes what this run logged to a file the phone can share, with a line naming the phone it was
+ * written on. The log lives in the app's private storage, where a file manager cannot reach it, so
+ * this is the only way it leaves - and a preview that stays black is exactly the report that needs
+ * the engine's account of why. See `diagnostics` in the engine.
+ */
+private fun shareDiagnostics(context: android.content.Context) {
+    val log = runCatching { io.github.artcraftandroid.capcraft.core.diagnostics() }
+        .getOrElse { "the engine did not answer: ${it.message}" }
+    val device = buildString {
+        append("CapCraft ").appendLine(appVersion(context))
+        appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+        appendLine("Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+        appendLine("ABIs: ${android.os.Build.SUPPORTED_ABIS.joinToString()}")
+        append("64-bit process: ").appendLine(android.os.Process.is64Bit())
+    }
+    val dir = java.io.File(context.cacheDir, "diagnostics").apply { mkdirs() }
+    val file = java.io.File(dir, "capcraft-log.txt").apply { writeText(device + "\n" + log) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "CapCraft diagnostics")
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(android.content.Intent.createChooser(send, "Share diagnostics"))
+}
+
 /** One settings row: the label, then a value or (when it opens something) a chevron. */
 @Composable
 private fun SettingRow(label: String, value: String?, onClick: (() -> Unit)?) {
@@ -1107,6 +1135,14 @@ private fun AboutScreen(onBack: () -> Unit) {
             Text("CapCraft", style = ink(26f, FontWeight.Bold))
             Spacer(Modifier.height(6.dp))
             Text("Version $version", style = ink(13f, color = Home.Muted))
+            Spacer(Modifier.height(18.dp))
+            // the only way a log leaves a phone's private storage: the engine's own account of
+            // the run, shared through whichever app the person picks
+            Text(
+                "Share diagnostics",
+                style = ink(14f, FontWeight.SemiBold).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                modifier = Modifier.clickable { runCatching { shareDiagnostics(context) } }.padding(8.dp),
+            )
             Spacer(Modifier.height(28.dp))
             Text(
                 "A free video editor that keeps your work on your phone. Built on Concat's engine; free " +

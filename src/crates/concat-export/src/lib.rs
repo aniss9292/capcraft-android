@@ -47,6 +47,7 @@ use concat_media::{
 use concat_project::model::{AppliedFilter, ClipMask, ColorSpace, Cutout};
 use concat_render::{
     Compositor, FramePlan, PlannedLayer, PlannedTreatment, Transition, WgpuCompositor, plan_frame,
+    wgpu,
 };
 use concat_vision::{Mapping, MaskStore};
 use serde::Deserialize;
@@ -1740,14 +1741,48 @@ fn headless<T>(draw: impl FnOnce(&mut WgpuCompositor) -> T) -> Result<T, String>
         .ok_or_else(|| NO_RENDERER.to_owned())?;
     let mut gpu = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     // A device that died under an earlier preview is not kept: every
-    // preview after it would be black.
-    if gpu.lost()
-        && let Some(fresh) = WgpuCompositor::new()
-    {
-        log::warn!("previews: the GPU device was lost; drawing on a fresh one");
-        *gpu = fresh;
+    // preview after it would be black. It is not asked for again on the
+    // same API either - `WgpuCompositor::new` would open the very driver
+    // that just died, and the phone that reported a black preview would
+    // keep it. On Android that driver is usually Vulkan, which can open a
+    // device and then refuse every frame on an old armv7 GPU; the OpenGL
+    // ES the system draws its own windows with is the road that works.
+    if gpu.lost() {
+        let dead = gpu.adapter_info().backend;
+        let fresh = WgpuCompositor::on(retry_backends(dead)).or_else(WgpuCompositor::new);
+        match fresh {
+            Some(fresh) => {
+                let adapter = fresh.adapter_info();
+                log::warn!(
+                    "previews: the device on {dead:?} was lost; drawing on {} ({:?}) instead",
+                    adapter.name,
+                    adapter.backend
+                );
+                *gpu = fresh;
+            }
+            None => log::error!(
+                "previews: the device on {dead:?} was lost and no other API could draw: \
+                 {NO_RENDERER}"
+            ),
+        }
     }
     Ok(draw(&mut gpu))
+}
+
+/// The APIs to ask for after a device on `dead` failed: on Android the
+/// OpenGL ES the system itself draws with is asked for by name when Vulkan
+/// is the one that died, and the other way round if GL is; anywhere else,
+/// every API. See [`headless`].
+fn retry_backends(dead: wgpu::Backend) -> wgpu::Backends {
+    if cfg!(target_os = "android") {
+        match dead {
+            wgpu::Backend::Vulkan => wgpu::Backends::GL,
+            wgpu::Backend::Gl => wgpu::Backends::VULKAN,
+            _ => wgpu::Backends::all(),
+        }
+    } else {
+        wgpu::Backends::all()
+    }
 }
 
 /// Composites every frame of the timeline into a soundless video file.

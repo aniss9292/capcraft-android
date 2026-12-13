@@ -122,6 +122,12 @@ pub struct MediaInfo {
 pub struct MobileSession {
     state: Mutex<State>,
     gestures: AtomicU64,
+    /// Whether this session has written down what its first preview frame
+    /// was and how long it took. Once per visit to the editor: it is the
+    /// line that says whether the picture is drawn at all, and a phone that
+    /// shows a black one is asked for it by someone who cannot attach a
+    /// debugger.
+    preview_logged: std::sync::atomic::AtomicBool,
 }
 
 pub(crate) struct State {
@@ -468,6 +474,7 @@ impl MobileSession {
         Ok(Arc::new(MobileSession {
             state: Mutex::new(state),
             gestures: AtomicU64::new(0),
+            preview_logged: std::sync::atomic::AtomicBool::new(false),
         }))
     }
 
@@ -1163,10 +1170,34 @@ impl MobileSession {
             color_space,
             canvas: settings.canvas,
         };
+        let started = std::time::Instant::now();
         let rgba = context
             .monitor
             .frame(Arc::clone(&clips), &settings, spec)
-            .map_err(MobileError::Failed)?;
+            .map_err(|error| {
+                log::warn!(
+                    "preview: {width}x{height} at {:.2}s ({motion:?}) failed: {error}",
+                    spec.time
+                );
+                MobileError::Failed(error)
+            })?;
+        // The first frame of a visit is the one that answers "is the picture
+        // drawn at all": its size, how long it took, and whether what came
+        // back is one flat colour - which is what a preview that shows black
+        // is. Written once per session, so the file is not filled with it.
+        if !self.preview_logged.swap(true, Ordering::Relaxed) {
+            let flat = rgba
+                .chunks_exact(4)
+                .all(|pixel| pixel[..3] == rgba[..3.min(rgba.len())]);
+            log::info!(
+                "preview: first frame {width}x{height} at {:.2}s ({motion:?}) in {} ms, \
+                 {} bytes, first pixel {:?}, one flat colour: {flat}",
+                spec.time,
+                started.elapsed().as_millis(),
+                rgba.len(),
+                rgba.get(..4),
+            );
+        }
         // A drag goes either way, and its next instant is a cheap read of
         // the scrub copy: nothing is decoded ahead of it.
         let ahead = match motion {

@@ -926,6 +926,16 @@ impl WgpuCompositor {
         Self::own_api_first(true)
     }
 
+    /// A compositor on `backends`, asked in the order they are named: what a
+    /// caller asks for after a device on another API died under it. A phone
+    /// whose Vulkan driver opens a device and then refuses every frame is
+    /// the case this exists for - `new` would hand it the same Vulkan driver
+    /// again, and the preview stays black for the life of the process. The
+    /// OpenGL ES the system draws its own windows with is the second road.
+    pub fn on(backends: wgpu::Backends) -> Option<Self> {
+        Self::on_backends(backends, false)
+    }
+
     /// [`WgpuCompositor::new`]'s order of asking: the platform's own API,
     /// then every API wgpu was built with. `software_only` leaves the
     /// hardware adapters out.
@@ -1015,13 +1025,20 @@ impl WgpuCompositor {
                     }
                 };
             let work = work_format(&adapter);
-            if work != WORK {
-                log::warn!(
-                    "compositor: {} cannot draw into {WORK:?}; drawing in {work:?}, which clips \
-                     light above white and colours outside Rec. 709",
-                    info.name
-                );
-            }
+            // Which GPU, on which API: the first thing a black or slow
+            // preview is asked about, and the one thing a phone cannot be
+            // asked from a terminal.
+            log::info!(
+                "compositor: drawing on {} ({:?}, {:?}), {}",
+                info.name,
+                info.device_type,
+                info.backend,
+                if work == WORK {
+                    "in half floats".to_owned()
+                } else {
+                    format!("in {work:?}, not {WORK:?}")
+                }
+            );
             // The reason, when it dies, in the log: see the window's device.
             let name = info.name;
             let lost = name.clone();

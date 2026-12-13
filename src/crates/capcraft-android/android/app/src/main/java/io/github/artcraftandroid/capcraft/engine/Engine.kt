@@ -33,7 +33,12 @@ fun Picture.toBitmap(): Bitmap? = intoBitmap(null)
 fun Picture.intoBitmap(into: Bitmap?): Bitmap? {
     val w = width.toInt()
     val h = height.toInt()
-    if (w <= 0 || h <= 0 || rgba.size < w * h * 4) return null
+    if (w <= 0 || h <= 0 || rgba.size < w * h * 4) {
+        // Said, not swallowed: a preview that stays black is this line, and a
+        // report of one has nothing else to go on.
+        android.util.Log.w("CapCraft", "the engine drew ${width}x${height} (${rgba.size} bytes), which is not a $w x $h picture")
+        return null
+    }
     // A bitmap the phone cannot give us is the phone saying no, not a
     // failure to report: without this the preview throws on the way to the
     // screen and the app goes down with it.
@@ -45,7 +50,14 @@ fun Picture.intoBitmap(into: Bitmap?): Bitmap? {
         return null
     }
     // ARGB_8888 keeps its bytes in memory as R, G, B, A: the engine's order
-    b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba, 0, w * h * 4))
+    try {
+        b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba, 0, w * h * 4))
+    } catch (error: RuntimeException) {
+        // A buffer the bitmap refuses is a black preview and then a crash on
+        // the thread after it; logged, it is a line in the report instead.
+        android.util.Log.w("CapCraft", "the engine's $w x $h frame would not copy into a bitmap (${rgba.size} bytes)", error)
+        return null
+    }
     return b
 }
 

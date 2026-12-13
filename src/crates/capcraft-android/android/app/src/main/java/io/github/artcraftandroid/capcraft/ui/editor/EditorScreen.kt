@@ -279,13 +279,26 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
         val cap = min(1f, limit / min(shownW, shownH).coerceAtLeast(1f))
         val frameW = ((shownW * cap).roundToInt() / 2 * 2).coerceAtLeast(2)
         val frameH = ((shownH * cap).roundToInt() / 2 * 2).coerceAtLeast(2)
-        val image = rememberFrames(vm, frameW, frameH)
+        // What the engine answered with, when it could not draw: the frame stays black, and this
+        // is what the black was. Logged as well, so a phone-only report carries it.
+        var failure by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(t.name, frameW, frameH) {
+            android.util.Log.i("CapCraft", "preview: project ${t.width}x${t.height} drawn at ${frameW}x${frameH} (${android.os.Build.SUPPORTED_ABIS.joinToString()})")
+        }
+        val image = rememberFrames(vm, frameW, frameH, onFailure = { failure = it }, onShown = { failure = null })
         Box(
             Modifier
                 .size(with(density) { shownW.toDp() }, with(density) { shownH.toDp() })
                 .background(Color.Black),
         ) {
             image?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
+            failure?.let {
+                Text(
+                    "Preview failed: $it",
+                    style = Type.Small.copy(color = Color(0xFFFF8080)),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                )
+            }
             // while drawing, the finger draws on the frame instead of moving what is on it
             // the eyedropper's tap goes to the picture, not into a stroke
             if (vm.panel == Panel.Draw && vm.pickColor == null) {
@@ -348,7 +361,13 @@ private class FrameBuffers {
 }
 
 @Composable
-private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageBitmap? {
+private fun rememberFrames(
+    vm: EditorViewModel,
+    width: Int,
+    height: Int,
+    onFailure: (String) -> Unit = {},
+    onShown: () -> Unit = {},
+): ImageBitmap? {
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
     val buffers = remember { FrameBuffers() }
     val meter = remember { ScrubMeter() }
@@ -367,11 +386,15 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
             suspend fun make(frame: Long): Bitmap? {
                 val pic = withContext(Threads.preview) {
                     runCatching { s.frame(timeOf(frame), width.toUInt(), height.toUInt(), Motion.PLAYING) }
-                        .onFailure { android.util.Log.w("CapCraft", "the preview frame $frame failed", it) }
+                        .onFailure {
+                            android.util.Log.w("CapCraft", "the preview frame $frame failed", it)
+                            onFailure(it.message ?: it.toString())
+                        }
                         .getOrNull()
                 } ?: return null
                 val b = pic.intoBitmap(buffers.take()) ?: return null
                 buffers.put(b)
+                onShown()
                 return b
             }
             var shown = -1L
@@ -409,12 +432,16 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
                 val started = System.nanoTime()
                 val pic = withContext(Threads.preview) {
                     runCatching { s.frame(at, width.toUInt(), height.toUInt(), motion) }
-                        .onFailure { android.util.Log.w("CapCraft", "the preview frame at $at failed", it) }
+                        .onFailure {
+                            android.util.Log.w("CapCraft", "the preview frame at $at failed", it)
+                            onFailure(it.message ?: it.toString())
+                        }
                         .getOrNull()
                 } ?: return
                 if (motion == Motion.SCRUBBING) meter.add(started)
                 val b = pic.intoBitmap(buffers.take()) ?: return
                 buffers.put(b)
+                onShown()
                 vm.lastFrame = b
                 image = b.asImageBitmap()
             }
