@@ -947,11 +947,14 @@ impl WgpuCompositor {
         // Vulkan (#507): a phone has no software adapter, and reading it as
         // "software alone" left the monitor and every export with nothing
         // to draw on for the rest of the build. There it asks for GL first.
+        // A 32-bit phone asks for GL first always: its old Vulkan driver
+        // can open a device and then hang or refuse every frame, and waiting
+        // [`DEVICE_WAIT`] to find that out is longer than the app survives.
         let safe = std::env::var("CONCAT_GPU")
             .is_ok_and(|value| value.trim().eq_ignore_ascii_case("software"));
         let android = cfg!(target_os = "android");
         let software_only = software_only || (safe && !android);
-        let own = if android && safe {
+        let own = if android && (safe || cfg!(target_pointer_width = "32")) {
             wgpu::Backends::GL
         } else if cfg!(target_vendor = "apple") {
             wgpu::Backends::METAL

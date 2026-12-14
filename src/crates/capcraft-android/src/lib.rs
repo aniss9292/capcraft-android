@@ -213,9 +213,10 @@ pub fn trim_memory() {
     }
 }
 
-/// What this run has written down about itself, for the About screen's
-/// Share button: the newest part of the log file [`start_logging`] opened,
-/// the same lines logcat shows under the `capcraft` tag.
+/// What this run and the one before it wrote down, for the About screen's
+/// Share button: the newest part of each log file [`start_logging`] opened,
+/// the same lines logcat shows under the `capcraft` tag. The run before is
+/// the one that says why the app went away.
 ///
 /// Dated lines of what the engine did, not a profile of the person: which
 /// GPU it drew on, how long the first preview frame took, which file would
@@ -227,16 +228,29 @@ pub fn diagnostics() -> String {
     /// so much that sharing it is a problem.
     const TAIL: usize = 512 * 1024;
 
+    fn tail(path: &std::path::Path) -> String {
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return format!("the log at {} could not be read: {error}", path.display());
+            }
+        };
+        let start = bytes.len().saturating_sub(TAIL);
+        let text = String::from_utf8_lossy(&bytes[start..]);
+        format!("log: {}\n\n{text}", path.display())
+    }
+
     let Some(path) = concat_host::logs::current() else {
         return "no log file this run: the engine could not open one".to_owned();
     };
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) => return format!("the log at {} could not be read: {error}", path.display()),
-    };
-    let start = bytes.len().saturating_sub(TAIL);
-    let text = String::from_utf8_lossy(&bytes[start..]);
-    format!("log: {}\n\n{text}", path.display())
+    match concat_host::logs::previous() {
+        Some(before) => format!(
+            "{}\n\n--- the run before ---\n{}",
+            tail(path),
+            tail(&before)
+        ),
+        None => tail(path),
+    }
 }
 
 /// Where an export named `name` is written before the app publishes it:

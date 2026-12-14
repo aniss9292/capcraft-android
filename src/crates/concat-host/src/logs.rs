@@ -58,6 +58,23 @@ pub fn current() -> Option<&'static Path> {
     CURRENT.get().map(PathBuf::as_path)
 }
 
+/// The newest log in this run's folder that is not this run's: what the
+/// last run wrote before it closed, or was closed.
+pub fn previous() -> Option<PathBuf> {
+    let current = current()?;
+    newest_but(current.parent()?, current)
+}
+
+/// The newest `.log` in `folder` other than `current`. The names start with
+/// the instant the run opened, so the greatest name is the newest.
+fn newest_but(folder: &Path, current: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(folder)
+        .ok()?
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path != current && is_run_log(path))
+        .max()
+}
+
 /// Opens this run's file and makes it the process's logger.
 ///
 /// Call once, as early as a run can: anything logged before this is lost.
@@ -149,6 +166,13 @@ fn begin(dirs: &AppDirs) -> Result<(PathBuf, std::fs::File), String> {
     Ok((path, file))
 }
 
+/// Whether `path` is named as a run's log is.
+fn is_run_log(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with("concat-") && name.ends_with(".log"))
+}
+
 /// Deletes all but the newest [`KEEP`] runs.
 ///
 /// By name, which for this name is by time: nothing depends on a file system
@@ -161,11 +185,7 @@ fn prune(folder: &Path) {
     let mut ours: Vec<PathBuf> = entries
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("concat-") && name.ends_with(".log"))
-        })
+        .filter(|path| is_run_log(path))
         .collect();
     if ours.len() < KEEP {
         return;
@@ -412,6 +432,28 @@ mod tests {
         assert_eq!(stamp(at, Stamp::File), "20240914-121456");
         // A file name sorts the way the runs happened.
         assert!(stamp((0, 0), Stamp::File) < stamp(at, Stamp::File));
+    }
+
+    #[test]
+    fn the_run_before_is_the_newest_log_that_is_not_this_one() {
+        let folder = std::env::temp_dir().join(format!("concat-before-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a temp dir");
+        let current = folder.join("concat-20260103-000000.log");
+        std::fs::write(&current, "x").expect("a log");
+        assert_eq!(newest_but(&folder, &current), None);
+        for name in [
+            "concat-20260101-000000.log",
+            "concat-20260102-000000.log",
+            "z.txt",
+        ] {
+            std::fs::write(folder.join(name), "x").expect("a file");
+        }
+        assert_eq!(
+            newest_but(&folder, &current),
+            Some(folder.join("concat-20260102-000000.log"))
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
