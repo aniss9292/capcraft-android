@@ -339,10 +339,16 @@ impl Monitor {
         settings: &DocumentSettings,
         spec: FrameSpec,
     ) -> Result<Vec<u8>, String> {
+        let started = std::time::Instant::now();
         let plan = self.plan_for(clips, settings, spec);
         let sources =
             concat_export::preview_sources_of(&self.pool, &plan, spec.time, spec.reading())?;
-        sources.pixels()
+        let decoded = started.elapsed();
+        let pixels = sources.pixels();
+        if spec.moving {
+            note_playing(spec, decoded, started.elapsed() - decoded);
+        }
+        pixels
     }
 
     /// Decode-ahead for the playback stream: hands the scheduler the next
@@ -445,5 +451,25 @@ impl Monitor {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clear();
+    }
+}
+
+/// Says in the log where a playing picture's time goes, once every thirty:
+/// what tells a slow decode from a slow GPU on a phone nobody can profile.
+fn note_playing(spec: FrameSpec, decode: std::time::Duration, draw: std::time::Duration) {
+    static SUM: std::sync::Mutex<(u32, u128, u128)> = std::sync::Mutex::new((0, 0, 0));
+    let mut sum = SUM.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    sum.0 += 1;
+    sum.1 += decode.as_micros();
+    sum.2 += draw.as_micros();
+    if sum.0 == 30 {
+        log::info!(
+            "playing at {}x{}: {} ms to decode, {} ms to draw, a picture",
+            spec.width,
+            spec.height,
+            sum.1 / 30_000,
+            sum.2 / 30_000
+        );
+        *sum = (0, 0, 0);
     }
 }

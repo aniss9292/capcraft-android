@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,8 +97,8 @@ fun BeatsPanel(vm: EditorViewModel) {
             val deleting = near >= 0
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(if (inside) Color.White else Color(0xFF5A5A5A))
+                    .clip(Rounded(4.dp))
+                    .background(if (inside) Color.White else shade(0xFF5A5A5A))
                     .clickable(enabled = inside) {
                         if (deleting) vm.setBeats(clip.mediaId, marks.filterIndexed { i, _ -> i != near })
                         else vm.setBeats(clip.mediaId, marks + here)
@@ -123,7 +124,7 @@ fun BeatsPanel(vm: EditorViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Text(if (finding) "Listening…" else "Auto-generate", style = Type.Small.copy(color = Palette.Text, fontSize = 13.sp))
             }
-            Box(Modifier.width(1.dp).height(52.dp).background(Color(0xFF3A3A3A)))
+            Box(Modifier.width(1.dp).height(52.dp).background(shade(0xFF3A3A3A)))
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 TwoStops(intense, enabled = auto) {
                     if (it != intense) {
@@ -212,7 +213,7 @@ private fun Toggle(on: Boolean, onClick: () -> Unit) {
         val cy = size.height / 2
         val trackH = 4.dp.toPx()
         drawRoundRect(
-            if (on) Palette.Accent else Color(0xFF6A6A6A),
+            if (on) Palette.Accent else shade(0xFF6A6A6A),
             Offset(r, cy - trackH / 2),
             Size(size.width - 2 * r, trackH),
             CornerRadius(trackH / 2),
@@ -253,8 +254,8 @@ private fun TwoStops(right: Boolean, enabled: Boolean, onChange: (Boolean) -> Un
     ) {
         val r = 7.dp.toPx()
         val cy = size.height / 2
-        drawLine(Color(0xFF555555), Offset(r, cy), Offset(size.width - r, cy), 2.dp.toPx())
-        drawCircle(Color(0xFF555555), 2.dp.toPx(), Offset(size.width - r, cy))
+        drawLine(shade(0xFF555555), Offset(r, cy), Offset(size.width - r, cy), 2.dp.toPx())
+        drawCircle(shade(0xFF555555), 2.dp.toPx(), Offset(size.width - r, cy))
         val cx = if (right) size.width - r else r
         if (enabled && right) drawLine(Palette.Accent, Offset(r, cy), Offset(cx, cy), 2.dp.toPx())
         drawCircle(if (enabled) Color.White else Color(0xFF666666), r, Offset(cx, cy))

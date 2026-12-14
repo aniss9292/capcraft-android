@@ -1,5 +1,12 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import io.github.artcraftandroid.capcraft.ui.bounce
+import io.github.artcraftandroid.capcraft.ui.Design
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
@@ -22,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -217,10 +223,12 @@ private fun TopBar(vm: EditorViewModel, onClose: () -> Unit, onExport: () -> Uni
         Spacer(Modifier.weight(1f))
         val t = vm.timeline
         val short = t?.let { min(it.width.toInt(), it.height.toInt()) } ?: 1080
+        val pill = if (Design.expressive) CircleShape else Rounded(6.dp)
+        val press = remember { MutableInteractionSource() }
         Row(
             Modifier
                 .height(32.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(pill)
                 .background(Palette.Chip)
                 .clickable { vm.panel = null; vm.exportSheet = true }
                 .padding(start = 12.dp, end = 8.dp),
@@ -236,10 +244,11 @@ private fun TopBar(vm: EditorViewModel, onClose: () -> Unit, onExport: () -> Uni
         Box(
             Modifier
                 .height(32.dp)
-                .width(65.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .width(if (Design.expressive) 76.dp else 65.dp)
+                .bounce(press)
+                .clip(pill)
                 .background(Palette.Accent)
-                .clickable(onClick = onExport),
+                .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onExport),
             contentAlignment = Alignment.Center,
         ) {
             Text("Export", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium))
@@ -423,8 +432,12 @@ private fun rememberFrames(
                         skipped = 0
                         since = now
                     }
-                    readyFrame = frame + 1
-                    ready = make(readyFrame) ?: break
+                    // ahead only while the engine keeps up: one that has already fallen behind would draw
+                    // the next picture for nothing, and halve what it shows
+                    if (frameAt(vm.playhead) <= frame) {
+                        readyFrame = frame + 1
+                        ready = make(readyFrame) ?: break
+                    }
                 }
             }
         } else {
@@ -482,8 +495,16 @@ private fun PlayBar(vm: EditorViewModel) {
                 Glyph(LucideIcons.Expand, Palette.DockText, size = 24.dp, description = "Full screen")
             }
         }
-        Box(Modifier.size(44.dp).clickable { vm.togglePlay() }, contentAlignment = Alignment.Center) {
-            Glyph(if (vm.playing) LucideIcons.Pause else LucideIcons.Play, Palette.DockText, size = 28.dp, description = if (vm.playing) "Pause" else "Play")
+        val press = remember { MutableInteractionSource() }
+        Box(
+            Modifier.size(if (Design.expressive) 56.dp else 44.dp, if (Design.expressive) 36.dp else 44.dp)
+                .bounce(press)
+                .clip(CircleShape)
+                .background(if (Design.expressive) Palette.Container else Color.Transparent)
+                .clickable(interactionSource = press, indication = LocalIndication.current) { vm.togglePlay() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(if (vm.playing) LucideIcons.Pause else LucideIcons.Play, if (Design.expressive) Palette.OnContainer else Palette.DockText, size = if (Design.expressive) 24.dp else 28.dp, description = if (vm.playing) "Pause" else "Play")
         }
         Row(Modifier.weight(1f), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             val canUndo = t?.canUndo == true
@@ -596,7 +617,7 @@ private fun Scrubber(vm: EditorViewModel) {
         val r = 8.dp.toPx()
         val cy = size.height / 2
         val x = r + (size.width - 2 * r) * fraction
-        drawLine(Color(0xFF5A5A5A), Offset(r, cy), Offset(size.width - r, cy), 1.5.dp.toPx())
+        drawLine(shade(0xFF5A5A5A), Offset(r, cy), Offset(size.width - r, cy), 1.5.dp.toPx())
         drawLine(Color.White, Offset(r, cy), Offset(x, cy), 1.5.dp.toPx())
         drawCircle(Palette.Black, r - 1.dp.toPx(), Offset(x, cy))
         drawCircle(Color.White, r - 1.dp.toPx(), Offset(x, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
@@ -610,7 +631,7 @@ private fun Busy(label: String) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.Panel).padding(24.dp),
+            Modifier.clip(Rounded(12.dp)).background(Palette.Panel).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
@@ -653,7 +674,7 @@ private fun Teleprompter(script: String) {
     }
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = EditorMetrics.TopBarHeight + 8.dp, start = 16.dp, end = 16.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC000000))
+            Modifier.fillMaxWidth().height(180.dp).clip(Rounded(10.dp)).background(Color(0xCC000000))
                 .verticalScroll(scroll, enabled = false).padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(script, style = Type.Title.copy(fontSize = 22.sp, lineHeight = 30.sp, color = Color.White))

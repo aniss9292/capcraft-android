@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -274,12 +275,12 @@ private fun ColumnScope.PackagesContent(vm: EditorViewModel, kind: String, targe
                     )
                 } else {
                     Box(
-                        Modifier.padding(start = 12.dp).size(32.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable { searching = true },
+                        Modifier.padding(start = 12.dp).size(32.dp).clip(CircleShape).background(shade(0xFF3A3A3A)).clickable { searching = true },
                         contentAlignment = Alignment.Center,
                     ) { Glyph(LucideIcons.Search, Palette.DockText, size = 16.dp, description = "Search filters") }
                     // a .cube table from the phone, made a filter of the user's own
                     Box(
-                        Modifier.padding(start = 8.dp).size(32.dp).clip(CircleShape).background(Color(0xFF3A3A3A))
+                        Modifier.padding(start = 8.dp).size(32.dp).clip(CircleShape).background(shade(0xFF3A3A3A))
                             .clickable { importLook.launch(arrayOf("*/*")) },
                         contentAlignment = Alignment.Center,
                     ) { Glyph(LucideIcons.Upload, Palette.DockText, size = 16.dp, description = "Import a .cube look") }
@@ -670,7 +671,7 @@ private fun ColumnScope.PresetsContent(vm: EditorViewModel) {
                 Modifier.fillMaxWidth().clickable { apply(params) }.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF333333)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).clip(Rounded(8.dp)).background(shade(0xFF333333)), contentAlignment = Alignment.Center) {
                     Glyph(LucideIcons.SlidersHorizontal, Palette.DockText, size = 18.dp)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -857,7 +858,7 @@ private fun ColumnScope.AdjustContent(vm: EditorViewModel) {
                     }) { tint -> Glyph(tool.icon, tint, size = 22.dp) }
                 }
                 item {
-                    Box(Modifier.padding(top = 18.dp, start = 4.dp, end = 4.dp).size(1.dp, 26.dp).background(Color(0xFF474747)))
+                    Box(Modifier.padding(top = 18.dp, start = 4.dp, end = 4.dp).size(1.dp, 26.dp).background(shade(0xFF474747)))
                 }
                 items(KNOBS.size) { i ->
                     val k = KNOBS[i]
@@ -964,7 +965,7 @@ private fun AdjustTool(label: String, selected: Boolean, changed: Boolean, onCli
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(48.dp)) {
-            Box(Modifier.fillMaxSize().border(1.dp, Color(0xFF474747), CircleShape), contentAlignment = Alignment.Center) { icon(tint) }
+            Box(Modifier.fillMaxSize().border(1.dp, shade(0xFF474747), CircleShape), contentAlignment = Alignment.Center) { icon(tint) }
             if (changed) {
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp).size(7.dp).clip(CircleShape).background(Palette.Accent))
             }
@@ -1025,8 +1026,8 @@ private fun FilterTile(
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.78f)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF333333))
+            .clip(Rounded(6.dp))
+            .background(shade(0xFF333333))
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -1051,7 +1052,7 @@ private fun FilterTile(
                 )
             }
         }
-        if (selected) Box(Modifier.matchParentSize().border(2.dp, Color.White, RoundedCornerShape(6.dp)))
+        if (selected) Box(Modifier.matchParentSize().border(2.dp, Color.White, Rounded(6.dp)))
     }
 }
 

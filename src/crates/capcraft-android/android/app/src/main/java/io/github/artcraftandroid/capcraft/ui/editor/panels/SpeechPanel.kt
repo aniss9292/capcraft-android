@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -157,7 +158,7 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
                             inner()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A3A3A)).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(96.dp).clip(Rounded(8.dp)).background(shade(0xFF3A3A3A)).padding(12.dp),
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -212,7 +213,7 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
                         else -> "Generate"
                     }
                     Box(
-                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(8.dp))
+                        Modifier.fillMaxWidth().height(44.dp).clip(Rounded(8.dp))
                             .background(if (m == null || (!captions && ready && voice == null)) Palette.Card else Palette.Accent)
                             .clickable(enabled = m != null) {
                                 val target = m ?: return@clickable
@@ -257,7 +258,7 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(16.dp)).background(if (selected) Palette.Text else Palette.Card).clickable(onClick = onClick)
+        Modifier.clip(Rounded(16.dp)).background(if (selected) Palette.Text else Palette.Card).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) { Text(label, style = Type.Small.copy(color = if (selected) Palette.Black else Palette.Text)) }
 }

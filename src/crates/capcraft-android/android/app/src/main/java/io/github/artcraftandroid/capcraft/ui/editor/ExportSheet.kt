@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -92,7 +93,7 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                     }
                 }
                 Row(
-                    Modifier.height(32.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Chip)
+                    Modifier.height(32.dp).clip(Rounded(6.dp)).background(Palette.Chip)
                         .clickable { vm.exportSheet = false }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -105,7 +106,7 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                 }
                 Spacer(Modifier.width(9.dp))
                 Box(
-                    Modifier.height(32.dp).width(65.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Accent)
+                    Modifier.height(32.dp).width(65.dp).clip(Rounded(6.dp)).background(Palette.Accent)
                         .clickable { vm.exportSheet = false; onExport() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -178,7 +179,7 @@ private val RESOLUTION_HINTS = listOf(
 
 @Composable
 private fun Divider() {
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2E2E2E)))
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth().height(1.dp).background(shade(0xFF2E2E2E)))
 }
 
 /** Where [mbps] sits on the bitrate slider: between its stops, on a log scale. */
@@ -223,10 +224,10 @@ private fun SettingSlider(title: String, hint: String, labels: List<String>, pos
             ) {
                 val y = size.height / 2
                 val x = size.width * (position / last)
-                drawLine(Color(0xFF4A4A4A), Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(shade(0xFF4A4A4A), Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), StrokeCap.Round)
                 for (i in 1 until labels.size - 1) {
                     val tx = size.width * i / last
-                    drawLine(if (tx <= x) Palette.Accent else Color(0xFF5A5A5A), Offset(tx, y - 5.dp.toPx()), Offset(tx, y + 5.dp.toPx()), 2.dp.toPx())
+                    drawLine(if (tx <= x) Palette.Accent else shade(0xFF5A5A5A), Offset(tx, y - 5.dp.toPx()), Offset(tx, y + 5.dp.toPx()), 2.dp.toPx())
                 }
                 drawLine(Palette.Accent, Offset(0f, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
                 drawCircle(Color.White, 11.dp.toPx(), Offset(x.coerceIn(11.dp.toPx(), size.width - 11.dp.toPx()), y))

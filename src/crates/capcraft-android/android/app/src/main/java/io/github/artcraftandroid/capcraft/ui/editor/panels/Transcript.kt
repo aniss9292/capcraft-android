@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -189,7 +190,7 @@ fun TranscriptPanel(vm: EditorViewModel) {
                 Spacer(Modifier.height(30.dp))
                 Text("${running.first} ${(running.second * 100).toInt()}%", style = Type.BodyStrong)
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF3A3A3A))) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(Rounded(2.dp)).background(shade(0xFF3A3A3A))) {
                     Box(Modifier.fillMaxWidth(running.second.coerceIn(0f, 1f)).height(4.dp).background(Palette.Accent))
                 }
                 Spacer(Modifier.height(16.dp))
@@ -210,7 +211,7 @@ fun TranscriptPanel(vm: EditorViewModel) {
                 Spacer(Modifier.height(22.dp))
                 val m = model
                 Box(
-                    Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(8.dp)).background(Palette.Accent)
+                    Modifier.fillMaxWidth().height(46.dp).clip(Rounded(8.dp)).background(Palette.Accent)
                         .clickable(enabled = m != null) { transcribe() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -229,7 +230,7 @@ fun TranscriptPanel(vm: EditorViewModel) {
                 itemsIndexed(lines, key = { _, l -> "${l.startUs}-${l.text}" }) { i, line ->
                     val now = vm.playhead in line.startUs until line.endUs
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        Modifier.fillMaxWidth().clip(Rounded(8.dp))
                             .background(if (now) Color(0xFF2F3A3C) else Color.Transparent)
                             .clickable { vm.scrub(line.startUs) }
                             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 2.dp),

@@ -1,5 +1,8 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.RoundedTop
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -253,7 +255,7 @@ fun AutoCaptionsSheet(vm: EditorViewModel, lyrics: Boolean = false) {
         )
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).background(Palette.DockSelected)
+                .clip(RoundedTop(14.dp)).background(Palette.DockSelected)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp),
         ) {
@@ -320,7 +322,7 @@ fun AutoCaptionsSheet(vm: EditorViewModel, lyrics: Boolean = false) {
             Spacer(Modifier.height(16.dp))
             val running = job
             Box(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(8.dp)).background(if (running == null) Palette.Accent else Color(0xFF3A3A3A))
+                Modifier.fillMaxWidth().height(46.dp).clip(Rounded(8.dp)).background(if (running == null) Palette.Accent else shade(0xFF3A3A3A))
                     .clickable(enabled = running == null && models.isNotEmpty()) { generate() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -351,7 +353,7 @@ fun AutoCaptionsSheet(vm: EditorViewModel, lyrics: Boolean = false) {
 /** A rounded card on the sheet. */
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF2E2E2E))) { content() }
+    Column(Modifier.fillMaxWidth().clip(Rounded(10.dp)).background(shade(0xFF2E2E2E))) { content() }
 }
 
 /** One setting on the sheet: an icon, its name, and what it is set to, with a chevron when it opens. */
@@ -377,8 +379,8 @@ private fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 private fun LookChip(l: CaptionLook, selected: Boolean, onClick: () -> Unit) {
     val faces = rememberFontFaces().toMap()
     Box(
-        Modifier.size(78.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A3A3A))
-            .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier)
+        Modifier.size(78.dp).clip(Rounded(8.dp)).background(shade(0xFF3A3A3A))
+            .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(8.dp)) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -388,7 +390,7 @@ private fun LookChip(l: CaptionLook, selected: Boolean, onClick: () -> Unit) {
         }
         val colour = runCatching { Color(android.graphics.Color.parseColor(l.color)) }.getOrDefault(Color.White)
         Box(
-            Modifier.clip(RoundedCornerShape(3.dp)).background(l.plate?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Color.Transparent)
+            Modifier.clip(Rounded(3.dp)).background(l.plate?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Color.Transparent)
                 .padding(horizontal = 4.dp, vertical = 1.dp),
         ) {
             val base = Type.BodyStrong.copy(
@@ -409,9 +411,9 @@ private fun LookChip(l: CaptionLook, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Switch(on: Boolean) {
     Box(
-        Modifier.size(40.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Palette.Accent else Color(0xFF555555)).padding(3.dp),
+        Modifier.size(40.dp, 24.dp).clip(Rounded(12.dp)).background(if (on) Palette.Accent else shade(0xFF555555)).padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-    ) { Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White)) }
+    ) { Box(Modifier.size(18.dp).clip(CircleShape).background(if (on) Palette.AccentInk else Color.White)) }
 }
 
 private fun mb(bytes: ULong): String = "%.0f MB".format(bytes.toLong() / 1_048_576.0)

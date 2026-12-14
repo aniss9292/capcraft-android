@@ -1,6 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
 import android.graphics.Bitmap
+import android.os.Process
 import android.util.LruCache
 import androidx.compose.runtime.mutableIntStateOf
 import io.github.artcraftandroid.capcraft.core.filmstrip
@@ -20,7 +21,8 @@ import kotlinx.coroutines.launch
 object Thumbs {
     val version = mutableIntStateOf(0)
     private val scope = CoroutineScope(SupervisorJob() + Threads.thumbnails)
-    private val strips = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
+    // half as much on a 32-bit phone, which is short of both memory and addresses
+    private val strips = object : LruCache<String, Bitmap>((if (Process.is64Bit()) 64 else 32) * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val waves = LruCache<String, FloatArray>(256)

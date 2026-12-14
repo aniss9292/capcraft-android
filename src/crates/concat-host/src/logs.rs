@@ -258,7 +258,7 @@ fn firehose() -> bool {
 
 /// Whether a target is one of Concat's own crates.
 fn own(target: &str) -> bool {
-    target.starts_with("concat")
+    target.starts_with("concat") || target.starts_with("capcraft")
 }
 
 /// The open file and how much of its allowance is gone.

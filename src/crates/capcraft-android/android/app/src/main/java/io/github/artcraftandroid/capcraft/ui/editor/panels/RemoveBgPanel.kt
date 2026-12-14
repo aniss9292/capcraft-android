@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -186,7 +187,7 @@ fun RemoveBgPanel(vm: EditorViewModel) {
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF3A3A3A))) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(Rounded(2.dp)).background(shade(0xFF3A3A3A))) {
                     Box(Modifier.fillMaxWidth(p.second.coerceIn(0f, 1f)).height(3.dp).background(Palette.Accent))
                 }
             }
@@ -273,7 +274,7 @@ fun ChromaPanel(vm: EditorViewModel) {
         Spacer(Modifier.height(14.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF333333))
+                Modifier.size(48.dp).clip(CircleShape).background(shade(0xFF333333))
                     .then(if (picking) Modifier.border(1.5.dp, Palette.Accent, CircleShape) else Modifier)
                     .clickable { ChromaPick.at = if (picking) null else Offset(0.5f, 0.45f) },
                 contentAlignment = Alignment.Center,
@@ -318,8 +319,8 @@ private fun ChromaSlider(
         } else {
             Canvas(Modifier.weight(1f).height(32.dp)) {
                 val cy = size.height / 2
-                drawLine(Color(0xFF4A4A4A), Offset(0f, cy), Offset(size.width, cy), 2.dp.toPx())
-                drawCircle(Color(0xFF555555), 8.dp.toPx(), Offset(8.dp.toPx(), cy), style = Stroke(2.dp.toPx()))
+                drawLine(shade(0xFF4A4A4A), Offset(0f, cy), Offset(size.width, cy), 2.dp.toPx())
+                drawCircle(shade(0xFF555555), 8.dp.toPx(), Offset(8.dp.toPx(), cy), style = Stroke(2.dp.toPx()))
             }
         }
     }

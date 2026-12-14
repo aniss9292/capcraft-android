@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -135,7 +136,7 @@ fun ArrangeLayersPanel(vm: EditorViewModel) {
             }
             if (menu) {
                 Column(
-                    Modifier.padding(start = 8.dp, top = 44.dp).width(190.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF333333)),
+                    Modifier.padding(start = 8.dp, top = 44.dp).width(190.dp).clip(Rounded(8.dp)).background(shade(0xFF333333)),
                 ) {
                     listOf(true to "Text and stickers", false to "All").forEach { (only, name) ->
                         Row(
@@ -180,10 +181,10 @@ private fun LayerTile(vm: EditorViewModel, c: ClipView, picked: Boolean, modifie
     Box(
         modifier
             .size(LAYER_TILE + 6.dp)
-            .then(if (picked) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier)
+            .then(if (picked) Modifier.border(2.dp, Color.White, Rounded(8.dp)) else Modifier)
             .padding(3.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (c.kind == "text") TitleTile else Color(0xFF3A3A3A)),
+            .clip(Rounded(6.dp))
+            .background(if (c.kind == "text") TitleTile else shade(0xFF3A3A3A)),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -206,7 +207,7 @@ private fun LayerTile(vm: EditorViewModel, c: ClipView, picked: Boolean, modifie
             label,
             style = Type.Tiny.copy(color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Medium),
             modifier = Modifier.align(Alignment.TopStart).padding(2.dp)
-                .clip(RoundedCornerShape(3.dp)).background(Color(0x99000000)).padding(horizontal = 3.dp),
+                .clip(Rounded(3.dp)).background(Color(0x99000000)).padding(horizontal = 3.dp),
         )
     }
 }
@@ -216,7 +217,7 @@ private fun LayerTile(vm: EditorViewModel, c: ClipView, picked: Boolean, modifie
 private fun EndButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val tint = if (enabled) Palette.Text else Palette.Disabled
     Column(Modifier.width(64.dp).clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF333333)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(shade(0xFF333333)), contentAlignment = Alignment.Center) {
             Glyph(icon, tint, size = 18.dp, description = label)
         }
         Spacer(Modifier.height(6.dp))

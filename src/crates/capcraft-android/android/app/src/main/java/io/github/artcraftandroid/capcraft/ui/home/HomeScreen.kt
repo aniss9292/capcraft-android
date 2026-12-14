@@ -1,5 +1,15 @@
 package io.github.artcraftandroid.capcraft.ui.home
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import io.github.artcraftandroid.capcraft.ui.bounce
+import io.github.artcraftandroid.capcraft.ui.Design
+import io.github.artcraftandroid.capcraft.ui.RoundedTop
+import io.github.artcraftandroid.capcraft.ui.Rounded
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -33,7 +43,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,7 +152,7 @@ private val LightHome = HomeColors(
 )
 
 /** The same pages in the editor's blacks and greys. */
-private val DarkHome = HomeColors(
+private val DarkHome by lazy { HomeColors(
     dark = true,
     Background = Palette.Black,
     Ink = Palette.Text,
@@ -159,10 +168,50 @@ private val DarkHome = HomeColors(
     More = Palette.CardPressed,
     Wash = listOf(Color(0xFF15293A), Color(0xFF0B0B0D)),
     Round = Color(0xFF262A30),
+) }
+
+/** The expressive look's pages: tones grown from the accent, light or dark as the phone is. */
+private val ExpressiveLight = HomeColors(
+    dark = false,
+    Background = Color(0xFFF5FAFB),
+    Ink = Color(0xFF171D1E),
+    OnInk = Color.White,
+    Muted = Color(0xFF3F484A),
+    Hairline = Color(0xFFDBE4E6),
+    Tile = Color(0xFFE9EFF0),
+    Card = Color(0xEBFFFFFF),
+    Sheet = Color(0xFFEFF5F6),
+    Field = Color(0xFFDEE3E5),
+    Grabber = Color(0xFFBFC8CA),
+    Ring = Color(0xFF899294),
+    More = Color(0xFF00838F),
+    Wash = listOf(Color(0xFF9EEFFD), Color(0xFFF5FAFB)),
+    Round = Color(0xFFCDE7EC),
+)
+
+private val ExpressiveDark = HomeColors(
+    dark = true,
+    Background = Color(0xFF0E1415),
+    Ink = Color(0xFFDEE3E5),
+    OnInk = Color(0xFF00363D),
+    Muted = Color(0xFFBFC8CA),
+    Hairline = Color(0xFF3F484A),
+    Tile = Color(0xFF1A2122),
+    Card = Color(0xEB252B2C),
+    Sheet = Color(0xFF1A2122),
+    Field = Color(0xFF303637),
+    Grabber = Color(0xFF899294),
+    Ring = Color(0xFF899294),
+    More = Color(0xFF334B4F),
+    Wash = listOf(Color(0xFF004F58), Color(0xFF0E1415)),
+    Round = Color(0xFF334B4F),
 )
 
 private val Home: HomeColors
-    @Composable @ReadOnlyComposable get() = if (isSystemInDarkTheme()) DarkHome else LightHome
+    @Composable @ReadOnlyComposable get() {
+        val dark = isSystemInDarkTheme()
+        return if (Design.expressive) { if (dark) ExpressiveDark else ExpressiveLight } else if (dark) DarkHome else LightHome
+    }
 
 @Composable
 @ReadOnlyComposable
@@ -546,7 +595,7 @@ private fun EditTab(
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onSearch), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(Rounded(22.dp)).clickable(onClick = onSearch), contentAlignment = Alignment.Center) {
                         Glyph(LucideIcons.Search, Color.White, size = 24.dp, description = "Search projects")
                     }
                 }
@@ -557,14 +606,14 @@ private fun EditTab(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Make your next video", style = ink(21f, FontWeight.Bold, Color.White))
                         Spacer(Modifier.width(6.dp))
-                        Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(18.dp).clip(Rounded(4.dp)).background(Color.White.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                             Glyph(LucideIcons.ChevronRight, Color.White, size = 14.dp)
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth().height(112.dp).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CreateCard("New video", Modifier.weight(1.7f), onNewVideo) {
+                    CreateCard("New video", Modifier.weight(1.7f), onNewVideo, filled = true) {
                         Glyph(LucideIcons.Plus, Home.OnInk, size = 18.dp)
                     }
                     CreateCard("Edit photo", Modifier.weight(1f), onCaptions) {
@@ -586,7 +635,7 @@ private fun EditTab(
                 }
                 Box(
                     Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(46.dp, 70.dp)
-                        .clip(RoundedCornerShape(6.dp)).background(Home.More).clickable(onClick = onAllProjects),
+                        .clip(Rounded(6.dp)).background(Home.More).clickable(onClick = onAllProjects),
                     contentAlignment = Alignment.Center,
                 ) { Glyph(LucideIcons.ChevronRight, Color.White, size = 24.dp, description = "All projects") }
             }
@@ -595,11 +644,20 @@ private fun EditTab(
         SHORTCUTS.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 row.forEach { s ->
+                    val press = remember { MutableInteractionSource() }
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onShortcut(s) }.padding(vertical = 22.dp),
+                        Modifier.weight(1f).bounce(press).clip(Rounded(10.dp))
+                            .clickable(interactionSource = press, indication = LocalIndication.current) { onShortcut(s) }
+                            .padding(vertical = if (Design.expressive) 14.dp else 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Glyph(s.icon, Home.Ink, size = 26.dp)
+                        if (Design.expressive) {
+                            Box(Modifier.size(64.dp, 48.dp).clip(CircleShape).background(Home.Round), contentAlignment = Alignment.Center) {
+                                Glyph(s.icon, Home.Ink, size = 24.dp)
+                            }
+                        } else {
+                            Glyph(s.icon, Home.Ink, size = 26.dp)
+                        }
                         Spacer(Modifier.height(10.dp))
                         Text(s.label, style = ink(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -628,7 +686,7 @@ private fun ToolsSheet(title: String, tools: List<Triple<String, String, String>
             Spacer(Modifier.height(18.dp))
             tools.forEach { (id, name, line) ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onTool(id) }.padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().clip(Rounded(12.dp)).clickable { onTool(id) }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Home.Round), contentAlignment = Alignment.Center) {
@@ -695,15 +753,18 @@ private fun HeroArt(modifier: Modifier) {
 
 /** A create card over the picture: a dark rounded square with the glyph, the label under it. */
 @Composable
-private fun CreateCard(label: String, modifier: Modifier, onClick: () -> Unit, glyph: @Composable () -> Unit) {
+private fun CreateCard(label: String, modifier: Modifier, onClick: () -> Unit, filled: Boolean = false, glyph: @Composable () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val accented = filled && Design.expressive
     Column(
-        modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Home.Card).clickable(onClick = onClick),
+        modifier.fillMaxSize().bounce(press).clip(Rounded(12.dp)).background(if (accented) Palette.Accent else Home.Card)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Home.Ink), contentAlignment = Alignment.Center) { glyph() }
+        Box(Modifier.size(26.dp).clip(Rounded(6.dp)).background(Home.Ink), contentAlignment = Alignment.Center) { glyph() }
         Spacer(Modifier.height(10.dp))
-        Text(label, style = ink(15f, FontWeight.Medium), maxLines = 1)
+        Text(label, style = ink(15f, FontWeight.Medium, if (accented) Palette.AccentInk else Home.Ink), maxLines = 1)
     }
 }
 
@@ -711,7 +772,7 @@ private fun CreateCard(label: String, modifier: Modifier, onClick: () -> Unit, g
 @Composable
 private fun StripTile(p: ProjectSummary, onClick: () -> Unit) {
     val cover = rememberCover(p)
-    Box(Modifier.size(70.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile).clickable(onClick = onClick)) {
+    Box(Modifier.size(70.dp).clip(Rounded(6.dp)).background(Home.Tile).clickable(onClick = onClick)) {
         cover?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         Box(Modifier.fillMaxWidth().height(28.dp).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))))
         Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 5.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -769,7 +830,7 @@ private fun ProjectsTab(
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                     Row(
-                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(8.dp)).background(Home.Tile).padding(horizontal = 10.dp),
+                        Modifier.weight(1f).height(38.dp).clip(Rounded(8.dp)).background(Home.Tile).padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Glyph(LucideIcons.Search, Home.Muted, size = 18.dp)
@@ -793,7 +854,7 @@ private fun ProjectsTab(
                     )
                 } else {
                     Text("Projects", style = ink(22f, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onSearching(true) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(Rounded(22.dp)).clickable { onSearching(true) }, contentAlignment = Alignment.Center) {
                         Glyph(LucideIcons.Search, Home.Ink, size = 24.dp, description = "Search projects")
                     }
                 }
@@ -835,8 +896,8 @@ private fun ProjectsTab(
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Video", "Photo").forEachIndexed { i, name ->
                         Box(
-                            Modifier.height(34.dp).clip(RoundedCornerShape(8.dp))
-                                .border(if (i == kind) 1.5.dp else 1.dp, if (i == kind) Home.Ink else Home.Hairline, RoundedCornerShape(8.dp))
+                            Modifier.height(34.dp).clip(Rounded(8.dp))
+                                .border(if (i == kind) 1.5.dp else 1.dp, if (i == kind) Home.Ink else Home.Hairline, Rounded(8.dp))
                                 .clickable { kind = i }.padding(horizontal = 18.dp),
                             contentAlignment = Alignment.Center,
                         ) { Text(name, style = ink(14f, if (i == kind) FontWeight.Medium else FontWeight.Normal)) }
@@ -880,17 +941,17 @@ private fun ProjectsTab(
                     .align(Alignment.BottomEnd)
                     .padding(end = 14.dp, bottom = 14.dp)
                     .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(Rounded(24.dp))
                     .background(Palette.Accent)
                     .clickable(onClick = onCreate)
                     .padding(start = 14.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(20.dp).clip(Rounded(5.dp)).background(Palette.AccentInk), contentAlignment = Alignment.Center) {
                     Glyph(LucideIcons.Plus, Palette.Accent, size = 16.dp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Create", style = ink(17f, FontWeight.Medium, Color.White))
+                Text("Create", style = ink(17f, FontWeight.Medium, Palette.AccentInk))
             }
         }
     }
@@ -906,7 +967,7 @@ private fun ProjectRow(p: ProjectSummary, ticked: Boolean?, onOpen: () -> Unit, 
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(74.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(74.dp).clip(Rounded(6.dp)).background(Home.Tile), contentAlignment = Alignment.Center) {
             if (cover != null) {
                 Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
@@ -932,17 +993,17 @@ private fun ProjectRow(p: ProjectSummary, ticked: Boolean?, onOpen: () -> Unit, 
             }
         }
         if (ticked == null) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).clip(Rounded(20.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                 Glyph(LucideIcons.Ellipsis, Home.Muted, size = 20.dp, description = "More")
             }
         } else {
             Box(
-                Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+                Modifier.size(24.dp).clip(Rounded(12.dp))
                     .background(if (ticked) Palette.Accent else Color.Transparent)
-                    .then(if (ticked) Modifier else Modifier.border(1.5.dp, Home.Ring, RoundedCornerShape(12.dp))),
+                    .then(if (ticked) Modifier else Modifier.border(1.5.dp, Home.Ring, Rounded(12.dp))),
                 contentAlignment = Alignment.Center,
             ) {
-                if (ticked) Glyph(LucideIcons.Check, Color.White, size = 16.dp)
+                if (ticked) Glyph(LucideIcons.Check, Palette.AccentInk, size = 16.dp)
             }
             Spacer(Modifier.width(8.dp))
         }
@@ -992,8 +1053,8 @@ private object JustEdited {
 private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
     val cover = latest?.let { rememberCover(it) }
     Column(Modifier.fillMaxWidth().background(Home.Background).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Home.Hairline))
-        Row(Modifier.fillMaxWidth().height(58.dp)) {
+        if (!Design.expressive) Box(Modifier.fillMaxWidth().height(1.dp).background(Home.Hairline))
+        Row(Modifier.fillMaxWidth().height(if (Design.expressive) 72.dp else 58.dp)) {
             listOf(
                 Triple("Edit", LucideIcons.Scissors, 0),
                 Triple("Projects", LucideIcons.Folder, 1),
@@ -1005,16 +1066,21 @@ private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    when {
-                        i == 1 && on -> Glyph(MaterialIcons.FolderFill, Home.Ink, size = 25.dp)
-                        i == 0 && on -> Glyph(MaterialIcons.ContentCut, Home.Ink, size = 24.dp)
-                        i == 1 && cover != null -> Image(
-                            cover.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(23.dp).clip(RoundedCornerShape(6.dp)),
-                        )
-                        else -> Glyph(icon, if (on) Home.Ink else Home.Muted, size = 23.dp)
+                    Box(
+                        if (Design.expressive) Modifier.size(64.dp, 32.dp).clip(CircleShape).background(if (on) Home.Round else Color.Transparent) else Modifier,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when {
+                            i == 1 && on -> Glyph(MaterialIcons.FolderFill, Home.Ink, size = 25.dp)
+                            i == 0 && on -> Glyph(MaterialIcons.ContentCut, Home.Ink, size = 24.dp)
+                            i == 1 && cover != null -> Image(
+                                cover.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(23.dp).clip(Rounded(6.dp)),
+                            )
+                            else -> Glyph(icon, if (on) Home.Ink else Home.Muted, size = 23.dp)
+                        }
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(label, style = ink(11f, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) Home.Ink else Home.Muted))
@@ -1037,9 +1103,10 @@ private fun MeTab(onLicences: () -> Unit, onAbout: () -> Unit, onCleared: (Strin
     LaunchedEffect(Unit) { cache = withContext(Threads.commands) { cacheSize(context) } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Settings", style = ink(22f, FontWeight.Bold))
+            Text("Settings", style = ink(if (Design.expressive) 28f else 22f, FontWeight.Bold))
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            DesignRow()
             SettingRow("Clear cache", cache?.let(::size) ?: "") { clearing = true }
             SettingRow("Licences", null, onLicences)
             SettingRow("About CapCraft", null, onAbout)
@@ -1093,16 +1160,43 @@ private fun shareDiagnostics(context: android.content.Context) {
     context.startActivity(android.content.Intent.createChooser(send, "Share diagnostics"))
 }
 
+/** The switch between the classic look and Material 3 Expressive, which the whole app takes at once. */
+@Composable
+private fun DesignRow() {
+    val context = LocalContext.current
+    Row(
+        settingCard().toggleable(Design.expressive, role = Role.Switch) { Design.choose(context, it) }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Material 3 Expressive", style = ink(16f))
+            Text("Rounder shapes, tonal colours and springy buttons", style = ink(13f, color = Home.Muted))
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = Design.expressive, onCheckedChange = null)
+    }
+    if (!Design.expressive) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
+}
+
+/** A settings row's ground: a tonal card of its own in the expressive look, the bare page in the classic. */
+@Composable
+private fun settingCard(): Modifier = if (Design.expressive) {
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(Rounded(12.dp)).background(Home.Tile)
+} else {
+    Modifier.fillMaxWidth()
+}
+
 /** One settings row: the label, then a value or (when it opens something) a chevron. */
 @Composable
 private fun SettingRow(label: String, value: String?, onClick: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+    Column(settingCard().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = ink(16f), modifier = Modifier.weight(1f))
             if (!value.isNullOrEmpty()) Text(value, style = ink(15f, color = Home.Muted))
             if (onClick != null && value == null) Glyph(LucideIcons.ChevronRight, Home.Muted, size = 20.dp)
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
+        if (!Design.expressive) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
     }
 }
 
@@ -1264,12 +1358,12 @@ private fun TrashSheet(p: ProjectSummary, onDismiss: () -> Unit, onRestore: () -
     val cover = rememberCover(p)
     Scrim(onDismiss, Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(Home.Sheet)
+            Modifier.fillMaxWidth().clip(RoundedTop(16.dp)).background(Home.Sheet)
                 .navigationBarsPadding().padding(bottom = 12.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Home.Grabber))
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp).clip(Rounded(2.dp)).background(Home.Grabber))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile)) {
+                Box(Modifier.size(46.dp).clip(Rounded(6.dp)).background(Home.Tile)) {
                     cover?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -1292,12 +1386,12 @@ private fun ProjectSheet(p: ProjectSummary, onDismiss: () -> Unit, onRename: () 
     val cover = rememberCover(p)
     Scrim(onDismiss, Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(Home.Sheet)
+            Modifier.fillMaxWidth().clip(RoundedTop(16.dp)).background(Home.Sheet)
                 .navigationBarsPadding().padding(bottom = 12.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Home.Grabber))
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp).clip(Rounded(2.dp)).background(Home.Grabber))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile)) {
+                Box(Modifier.size(46.dp).clip(Rounded(6.dp)).background(Home.Tile)) {
                     cover?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -1332,7 +1426,7 @@ private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Scrim(onDismiss, Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(Home.Sheet)
+            Modifier.fillMaxWidth().clip(RoundedTop(16.dp)).background(Home.Sheet)
                 .navigationBarsPadding().imePadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
         ) {
             Box(Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
@@ -1342,7 +1436,7 @@ private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String)
                 }
             }
             Row(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(6.dp)).background(Home.Field).padding(start = 14.dp, end = 6.dp),
+                Modifier.fillMaxWidth().height(46.dp).clip(Rounded(6.dp)).background(Home.Field).padding(start = 14.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
@@ -1355,7 +1449,7 @@ private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String)
                 )
                 if (text.text.isNotEmpty()) {
                     Box(Modifier.size(34.dp).clickable { text = androidx.compose.ui.text.input.TextFieldValue("") }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).background(Home.Ring), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(18.dp).clip(Rounded(9.dp)).background(Home.Ring), contentAlignment = Alignment.Center) {
                             Glyph(LucideIcons.X, Color.White, size = 12.dp)
                         }
                     }
@@ -1364,11 +1458,11 @@ private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String)
             Spacer(Modifier.height(18.dp))
             val ok = text.text.isNotBlank()
             Box(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(6.dp))
+                Modifier.fillMaxWidth().height(46.dp).clip(Rounded(6.dp))
                     .background(if (ok) Palette.Accent else Palette.Accent.copy(alpha = 0.4f))
                     .clickable(enabled = ok) { onDone(text.text.trim()) },
                 contentAlignment = Alignment.Center,
-            ) { Text("Confirm", style = ink(15f, FontWeight.Medium, Color.White)) }
+            ) { Text("Confirm", style = ink(15f, FontWeight.Medium, Palette.AccentInk)) }
         }
     }
 }
@@ -1378,20 +1472,20 @@ private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String)
 private fun HomeConfirm(text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     Scrim(onDismiss, Alignment.Center) {
         Column(
-            Modifier.padding(horizontal = 40.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Home.Sheet).padding(20.dp),
+            Modifier.padding(horizontal = 40.dp).fillMaxWidth().clip(Rounded(12.dp)).background(Home.Sheet).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(text, style = ink(16f).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center))
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(6.dp)).background(Home.Field).clickable(onClick = onDismiss),
+                    Modifier.weight(1f).height(44.dp).clip(Rounded(6.dp)).background(Home.Field).clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) { Text("Cancel", style = ink(15f, FontWeight.Medium)) }
                 Box(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Accent).clickable(onClick = onConfirm),
+                    Modifier.weight(1f).height(44.dp).clip(Rounded(6.dp)).background(Palette.Accent).clickable(onClick = onConfirm),
                     contentAlignment = Alignment.Center,
-                ) { Text(confirm, style = ink(15f, FontWeight.Medium, Color.White)) }
+                ) { Text(confirm, style = ink(15f, FontWeight.Medium, Palette.AccentInk)) }
             }
         }
     }

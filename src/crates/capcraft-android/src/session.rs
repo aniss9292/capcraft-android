@@ -1166,7 +1166,10 @@ impl MobileSession {
             height,
             moving: motion == Motion::Playing,
             proxy: false,
-            scrub: motion == Motion::Scrubbing,
+            // A 32-bit phone cannot decode its own videos at playing
+            // speed: it plays the light scrub copy, and rests on the file.
+            scrub: motion == Motion::Scrubbing
+                || (motion == Motion::Playing && cfg!(target_pointer_width = "32")),
             color_space,
             canvas: settings.canvas,
         };

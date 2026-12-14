@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -152,7 +153,7 @@ fun CustomCutoutPanel(vm: EditorViewModel) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text("${p.first}  ${(p.second * 100).roundToInt()}%", style = Type.Small.copy(color = Palette.Text))
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF3A3A3A))) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(Rounded(2.dp)).background(shade(0xFF3A3A3A))) {
                     Box(Modifier.fillMaxWidth(p.second.coerceIn(0f, 1f)).height(3.dp).background(Palette.Accent))
                 }
             }
@@ -162,12 +163,12 @@ fun CustomCutoutPanel(vm: EditorViewModel) {
             BRUSHES.forEach { (id, label, icon) ->
                 val chosen = CutoutBrush.tool == id
                 Column(
-                    Modifier.width(80.dp).clip(RoundedCornerShape(8.dp)).clickable { CutoutBrush.tool = id }.padding(vertical = 6.dp),
+                    Modifier.width(80.dp).clip(Rounded(8.dp)).clickable { CutoutBrush.tool = id }.padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF333333))
-                            .then(if (chosen) Modifier.border(2.dp, Color.White, RoundedCornerShape(22.dp)) else Modifier),
+                        Modifier.size(44.dp).clip(Rounded(22.dp)).background(shade(0xFF333333))
+                            .then(if (chosen) Modifier.border(2.dp, Color.White, Rounded(22.dp)) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) { Glyph(icon, if (chosen) Palette.Text else Palette.DockText, size = 20.dp) }
                     Spacer(Modifier.height(4.dp))

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -129,7 +130,7 @@ fun EnterCaptionsPage(vm: EditorViewModel) {
     ) {
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF263040), Color(0xFF1A1A1A), Color(0xFF161616))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF263040), shade(0xFF1A1A1A), shade(0xFF161616))))
                 .statusBarsPadding().navigationBarsPadding().imePadding(),
         ) {
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -141,7 +142,7 @@ fun EnterCaptionsPage(vm: EditorViewModel) {
                 Text(
                     "Next",
                     style = Type.BodyStrong.copy(fontSize = 15.sp, color = if (ready) Color.Black else Color(0x99000000)),
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.clip(Rounded(8.dp))
                         .background(if (ready) Palette.Accent else Palette.Accent.copy(alpha = 0.45f))
                         .clickable(enabled = ready) {
                             val m = model
@@ -169,7 +170,7 @@ fun EnterCaptionsPage(vm: EditorViewModel) {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 // the script
                 Column(
-                    Modifier.fillMaxWidth().height(372.dp).clip(RoundedCornerShape(14.dp))
+                    Modifier.fillMaxWidth().height(372.dp).clip(Rounded(14.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF3A3D44), Color(0xFF2A2B2E))))
                         .padding(16.dp),
                 ) {
@@ -190,7 +191,7 @@ fun EnterCaptionsPage(vm: EditorViewModel) {
                                 Text(
                                     "Try an example",
                                     style = Type.Body.copy(color = Palette.Text),
-                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF6C6F76), RoundedCornerShape(8.dp))
+                                    modifier = Modifier.clip(Rounded(8.dp)).border(1.dp, Color(0xFF6C6F76), Rounded(8.dp))
                                         .clickable { words = EXAMPLE }.padding(horizontal = 12.dp, vertical = 6.dp),
                                 )
                             }
@@ -217,8 +218,8 @@ fun EnterCaptionsPage(vm: EditorViewModel) {
                         voiceList.forEach { v ->
                             val on = voice == v.id
                             Box(
-                                Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2C2C2C))
-                                    .then(if (on) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier)
+                                Modifier.size(64.dp).clip(Rounded(8.dp)).background(shade(0xFF2C2C2C))
+                                    .then(if (on) Modifier.border(2.dp, Color.White, Rounded(8.dp)) else Modifier)
                                     .clickable { voice = v.id }.padding(4.dp),
                                 contentAlignment = Alignment.Center,
                             ) {

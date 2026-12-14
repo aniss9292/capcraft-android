@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -345,7 +346,7 @@ fun ColumnScope.GraphsSheet(params: JSONObject, set: (Map<String, Double?>, Stri
         val w = size.width
         val h = size.height
         // the square, lit as the curve's colour runs from dark to light, and its quarters
-        drawRect(Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), Color(0xFF2A2A2A)), Offset(0f, 0f), Offset(w, h)))
+        drawRect(Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), shade(0xFF2A2A2A)), Offset(0f, 0f), Offset(w, h)))
         for (k in 1..3) {
             drawLine(Color(0x22FFFFFF), Offset(w * k / 4, 0f), Offset(w * k / 4, h), 1f)
             drawLine(Color(0x22FFFFFF), Offset(0f, h * k / 4), Offset(w, h * k / 4), 1f)

@@ -1,5 +1,8 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.RoundedTop
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -209,9 +211,9 @@ private fun MaskTile(label: String, selected: Boolean, adjust: Boolean, onClick:
         Box(
             Modifier
                 .size(60.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF3A3A3A))
-                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier),
+                .clip(Rounded(10.dp))
+                .background(shade(0xFF3A3A3A))
+                .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(10.dp)) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (adjust) {
@@ -332,7 +334,7 @@ private fun MaskAdjust(vm: EditorViewModel, clipId: String, shape: Int, params: 
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .clip(RoundedTop(12.dp))
             .background(Palette.DockSelected)
             .navigationBarsPadding(),
     ) {

@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,7 +91,7 @@ fun BatchEditPanel(vm: EditorViewModel) {
                 Glyph(LucideIcons.Check, Palette.Text, size = 26.dp, description = "Done")
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2E2E2E)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(shade(0xFF2E2E2E)))
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(alive, key = { it.first }) { (id, start) ->
                 CaptionLine(
@@ -101,7 +102,7 @@ fun BatchEditPanel(vm: EditorViewModel) {
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2E2E2E)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(shade(0xFF2E2E2E)))
         // what can be done to several lines at once
         Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             if (picking) {
@@ -138,7 +139,7 @@ private fun CaptionLine(vm: EditorViewModel, id: String, start: Long, current: B
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (current) Color(0xFF333333) else Palette.Panel)
+            .background(if (current) shade(0xFF333333) else Palette.Panel)
             .clickable { if (tick != null) onTick() else { vm.selected = id; vm.scrub(start) } }
             .padding(horizontal = 14.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -123,8 +124,8 @@ fun TrackingPanel(vm: EditorViewModel) {
             )
             Spacer(Modifier.height(16.dp))
             Box(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (running == null) Palette.Accent else Color(0xFF3A3A3A))
+                Modifier.fillMaxWidth().height(46.dp).clip(Rounded(8.dp))
+                    .background(if (running == null) Palette.Accent else shade(0xFF3A3A3A))
                     .clickable {
                         if (running != null) {
                             runCatching { cancelTracking() }
@@ -193,8 +194,8 @@ fun CameraTrackingPanel(vm: EditorViewModel) {
             Text("Select tracking subject", style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 13.sp))
             Spacer(Modifier.height(10.dp))
             Box(
-                Modifier.size(width = 104.dp, height = 56.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF262626))
-                    .border(1.5.dp, Palette.Accent, RoundedCornerShape(6.dp)),
+                Modifier.size(width = 104.dp, height = 56.dp).clip(Rounded(6.dp)).background(shade(0xFF262626))
+                    .border(1.5.dp, Palette.Accent, Rounded(6.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -208,8 +209,8 @@ fun CameraTrackingPanel(vm: EditorViewModel) {
             val running = progress
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(width = 150.dp, height = 40.dp).clip(RoundedCornerShape(6.dp))
-                        .background(if (running == null) Palette.Accent else Color(0xFF3A3A3A))
+                    Modifier.size(width = 150.dp, height = 40.dp).clip(Rounded(6.dp))
+                        .background(if (running == null) Palette.Accent else shade(0xFF3A3A3A))
                         .clickable {
                             if (running != null) {
                                 runCatching { cancelTracking() }
@@ -231,7 +232,7 @@ fun CameraTrackingPanel(vm: EditorViewModel) {
                     }
                     Text(
                         if (running == null) "Track" else "Stop  ${(running * 100).toInt()}%",
-                        style = Type.BodyStrong.copy(fontSize = 15.sp, color = Color.White),
+                        style = Type.BodyStrong.copy(fontSize = 15.sp, color = if (running == null) Palette.AccentInk else Palette.Text),
                     )
                 }
             }

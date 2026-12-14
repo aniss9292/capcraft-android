@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -223,7 +224,7 @@ fun CropPanel(vm: EditorViewModel) {
                 CapSlider(scrub, 0f..1f, null, { scrub = it }, {}, Modifier.weight(1f).padding(horizontal = 12.dp))
                 Text(clock(spanUs), style = Type.Small.copy(color = Color.White, fontSize = 13.sp))
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF262626)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(shade(0xFF262626)))
         }
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -250,9 +251,9 @@ fun CropPanel(vm: EditorViewModel) {
                     Box(
                         Modifier
                             .size(58.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF2A2A2A))
-                            .then(if (i == ratio) Modifier.border(2.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier),
+                            .clip(Rounded(10.dp))
+                            .background(shade(0xFF2A2A2A))
+                            .then(if (i == ratio) Modifier.border(2.dp, Color.White, Rounded(10.dp)) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (aspect == 0.0) {
@@ -281,8 +282,8 @@ fun CropPanel(vm: EditorViewModel) {
         Row(
             Modifier
                 .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, Color(0xFF3C3C3C), RoundedCornerShape(8.dp))
+                .clip(Rounded(8.dp))
+                .border(1.dp, shade(0xFF3C3C3C), Rounded(8.dp))
                 .clickable {
                     frame = Rect(0f, 0f, 1f, 1f)
                     ratio = 0

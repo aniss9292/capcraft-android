@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft
 
+import io.github.artcraftandroid.capcraft.ui.Design
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
         )
         super.onCreate(savedInstanceState)
+        Design.load(this)
         shared.value = sharedUris(intent)
         val app = application as CapCraftApplication
         setContent {

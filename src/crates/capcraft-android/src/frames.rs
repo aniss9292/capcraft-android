@@ -25,6 +25,13 @@ pub fn filmstrip(
     } else {
         seconds(to_us)
     };
+    // The scrub copy where there is one: small, every frame whole, and no
+    // seat taken from the phone's decoders while the timeline fills.
+    let path = concat_host::scheduler()
+        .pool()
+        .scrub_of(std::path::Path::new(&path))
+        .and_then(|copy| copy.into_os_string().into_string().ok())
+        .unwrap_or(path);
     let frame = concat_host::media::filmstrip_between(
         &path,
         seconds(from_us).max(0.0),

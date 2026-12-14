@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import io.github.artcraftandroid.capcraft.ui.softened
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -848,7 +850,7 @@ private fun DrawScope.drawLeadingTiles(
     if (cover.right > 0) {
         val first = main.clips.first()
         val pic = coverPicture(first, cover.height.roundToInt())
-        drawRoundRect(Color(0xFF2A2A2A), cover.topLeft, cover.size, CornerRadius(10 * dp))
+        drawRoundRect(shade(0xFF2A2A2A), cover.topLeft, cover.size, CornerRadius(10 * dp))
         clipRectRounded(cover, 10 * dp) {
             if (pic != null) drawCropped(pic, cover)
             drawRect(Color(0x33000000), cover.topLeft, cover.size)
@@ -920,7 +922,7 @@ private fun DrawScope.drawClip(
     val dp = layout.dp
     val selected = vm.selected == clip.id
     val inner = Rect(r.left + 1 * dp, r.top, r.right - 1 * dp, r.bottom)
-    val radius = 4 * dp
+    val radius = softened(4.dp).value * dp
     when (clip.kind) {
         "video", "image" -> if (kind == RowKind.TEXT) {
             // a sticker: gold, its picture small at the head, as the reference shows one
@@ -1062,6 +1064,9 @@ private fun DrawScope.drawLabel(
     drawText(m, topLeft = Offset(left + s + 4 * dp, r.top + (r.height - m.size.height) / 2))
 }
 
+/** The most pictures one filmstrip is asked for. */
+private const val STRIP_PAGE = 16
+
 /** A clip's pictures: square tiles from a filmstrip of its stretch of the file. */
 private fun DrawScope.drawFrames(clip: ClipView, r: Rect, layout: Layout) {
     val tile = r.height
@@ -1076,29 +1081,48 @@ private fun DrawScope.drawFrames(clip: ClipView, r: Rect, layout: Layout) {
         return
     }
     val needed = ceil(r.width / tile).toInt().coerceAtLeast(1)
-    // quantised so zooming does not ask for a new strip every frame
-    val count = when {
+    val from = clip.sourceStartUs
+    val span = (clip.durationUs * clip.speed).toLong()
+    val height = tile.roundToInt().coerceIn(16, 240)
+    // quantised so zooming does not ask for a new strip every frame. Past one strip's worth, the clip is cut in
+    // pages of STRIP_PAGE pictures and only the pages on screen are made: zooming in shows new moments
+    val total = when {
         needed <= 4 -> needed
         needed <= 8 -> 8
-        needed <= 16 -> 16
-        needed <= 32 -> 32
-        else -> 60
+        needed <= STRIP_PAGE -> STRIP_PAGE
+        else -> {
+            // never more pictures than the stretch has frames, at thirty a second
+            val most = Integer.highestOneBit((span / 33_333).coerceIn(STRIP_PAGE.toLong(), 1L shl 20).toInt())
+            var n = STRIP_PAGE
+            while (n < needed && n < most) n *= 2
+            n
+        }
     }
-    val from = clip.sourceStartUs
-    val to = clip.sourceStartUs + (clip.durationUs * clip.speed).toLong()
-    val strip = Thumbs.strip(clip.path, from, to, count, (tile * 0.8f).roundToInt().coerceAtLeast(16)) ?: return
-    val frameW = strip.width.toFloat() / count
-    val img = strip.asImageBitmap()
+    val count = min(total, STRIP_PAGE)
+    // the whole clip in one strip: what a short clip shows, and a long one until its page arrives
+    val whole = Thumbs.strip(clip.path, from, from + span, count, height)
     for (i in 0 until needed) {
         val x = r.left + i * tile
         if (x + tile < 0 || x > layout.width) continue
-        val src = min(count - 1, (i.toLong() * count / needed).toInt())
-        val srcW = min(frameW, strip.height.toFloat())
-        val srcX = src * frameW + (frameW - srcW) / 2
+        val at = min(total - 1, (i.toLong() * total / needed).toInt())
+        var strip = whole
+        var src = (at.toLong() * count / total).toInt()
+        if (total > STRIP_PAGE) {
+            val first = at / STRIP_PAGE * STRIP_PAGE
+            val page = Thumbs.strip(clip.path, from + span * first / total, from + span * (first + STRIP_PAGE) / total, STRIP_PAGE, height)
+            if (page != null) {
+                strip = page
+                src = at - first
+            }
+        }
+        if (strip == null) continue
+        // the middle square of the picture, whichever way the video stands
+        val frameW = strip.width.toFloat() / count
+        val side = min(frameW, strip.height.toFloat())
         drawImage(
-            img,
-            srcOffset = IntOffset(srcX.roundToInt(), 0),
-            srcSize = IntSize(srcW.roundToInt().coerceAtLeast(1), strip.height),
+            strip.asImageBitmap(),
+            srcOffset = IntOffset((src * frameW + (frameW - side) / 2).roundToInt(), ((strip.height - side) / 2).roundToInt()),
+            srcSize = IntSize(side.roundToInt().coerceAtLeast(1), side.roundToInt().coerceAtLeast(1)),
             dstOffset = IntOffset(x.roundToInt(), r.top.roundToInt()),
             dstSize = IntSize(tile.roundToInt(), r.height.roundToInt()),
         )

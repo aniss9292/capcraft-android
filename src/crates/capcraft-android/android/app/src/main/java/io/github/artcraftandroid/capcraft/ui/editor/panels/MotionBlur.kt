@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -163,7 +164,7 @@ private fun Choice(label: String, options: List<String>, chosen: Int, onChoose: 
         Text(label, style = Type.Small.copy(fontSize = 13.sp, color = Palette.Text), modifier = Modifier.weight(1f))
         Box {
             Row(
-                Modifier.size(width = 100.dp, height = 36.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF3A3A3A))
+                Modifier.size(width = 100.dp, height = 36.dp).clip(Rounded(4.dp)).background(shade(0xFF3A3A3A))
                     .clickable { open = true },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
@@ -172,7 +173,7 @@ private fun Choice(label: String, options: List<String>, chosen: Int, onChoose: 
                 Spacer(Modifier.width(4.dp))
                 Glyph(io.github.artcraftandroid.capcraft.ui.MaterialIcons.ArrowDropDown, Palette.Text, size = 18.dp)
             }
-            DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Color(0xFF2E2E2E)) {
+            DropdownMenu(open, onDismissRequest = { open = false }, containerColor = shade(0xFF2E2E2E)) {
                 options.forEachIndexed { i, option ->
                     DropdownMenuItem(
                         text = { Text(option, style = Type.Small.copy(color = if (i == chosen) Palette.Accent else Palette.Text)) },

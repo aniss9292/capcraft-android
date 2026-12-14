@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,8 +103,8 @@ fun AutoReframePanel(vm: EditorViewModel) {
                     val w = (h * aspect).coerceAtMost(76f)
                     Column(Modifier.padding(end = 14.dp).clickable { chosen = i }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
-                            Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3A3A))
-                                .then(if (i == chosen) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier),
+                            Modifier.size(w.dp, h.dp).clip(Rounded(6.dp)).background(shade(0xFF3A3A3A))
+                                .then(if (i == chosen) Modifier.border(2.dp, Color.White, Rounded(6.dp)) else Modifier),
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(label, style = Type.Small.copy(fontSize = 12.sp, color = if (i == chosen) Palette.Text else Palette.TextSecondary))
@@ -114,8 +115,8 @@ fun AutoReframePanel(vm: EditorViewModel) {
             val running = job
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(width = 170.dp, height = 40.dp).clip(RoundedCornerShape(6.dp))
-                        .background(if (running == null) Palette.Accent else Color(0xFF3A3A3A))
+                    Modifier.size(width = 170.dp, height = 40.dp).clip(Rounded(6.dp))
+                        .background(if (running == null) Palette.Accent else shade(0xFF3A3A3A))
                         .clickable(enabled = running == null, onClick = ::reframe),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -124,7 +125,7 @@ fun AutoReframePanel(vm: EditorViewModel) {
                     }
                     Text(
                         if (running == null) "Reframe" else "${(running.second * 100).roundToInt()}%",
-                        style = Type.BodyStrong.copy(fontSize = 15.sp, color = Color.White),
+                        style = Type.BodyStrong.copy(fontSize = 15.sp, color = Palette.AccentInk),
                     )
                 }
             }

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -87,15 +88,15 @@ fun IsolateVoicePanel(vm: EditorViewModel) {
     PanelFrame("Isolate voice", vm, height = 210.dp, titleOnTop = true) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2E2E2E))
+                Modifier.fillMaxWidth().height(52.dp).clip(Rounded(10.dp)).background(shade(0xFF2E2E2E))
                     .clickable(enabled = job == null && clip.audible) { set(!on) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Isolate voice", style = Type.Body.copy(fontSize = 16.sp, color = Palette.Text), modifier = Modifier.weight(1f))
                 Box(
-                    Modifier.size(40.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Palette.Accent else Color(0xFF555555)).padding(3.dp),
+                    Modifier.size(40.dp, 24.dp).clip(Rounded(12.dp)).background(if (on) Palette.Accent else shade(0xFF555555)).padding(3.dp),
                     contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-                ) { Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White)) }
+                ) { Box(Modifier.size(18.dp).clip(CircleShape).background(if (on) Palette.AccentInk else Color.White)) }
             }
             Spacer(Modifier.height(12.dp))
             val running = job
@@ -109,7 +110,7 @@ fun IsolateVoicePanel(vm: EditorViewModel) {
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF3A3A3A))) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(Rounded(2.dp)).background(shade(0xFF3A3A3A))) {
                     Box(Modifier.fillMaxWidth(running.second.coerceIn(0f, 1f)).height(3.dp).background(Palette.Accent))
                 }
             } else {

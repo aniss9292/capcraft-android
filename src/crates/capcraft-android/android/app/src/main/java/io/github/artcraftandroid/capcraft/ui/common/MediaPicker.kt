@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.common
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -41,7 +43,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -282,7 +283,7 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
                 val name = album?.let { id -> all?.firstOrNull { it.bucketId == id }?.bucket } ?: "Albums"
                 Text(name, style = Type.BodyStrong.copy(color = Color.White, fontSize = 15.sp), maxLines = 1)
                 Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(16.dp).clip(Rounded(4.dp)).background(Color.White), contentAlignment = Alignment.Center) {
                     Glyph(if (albums) LucideIcons.ChevronUp else LucideIcons.ChevronDown, Color.Black, size = 13.dp)
                 }
             }
@@ -308,7 +309,7 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
         }
         if (partial) {
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF1C1C1C)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.fillMaxWidth().background(shade(0xFF1C1C1C)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -358,7 +359,7 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
             }
         }
         if (multiple) {
-            Box(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))) {
+            Box(Modifier.fillMaxWidth().background(shade(0xFF1A1A1A))) {
                 Column(Modifier.fillMaxWidth()) {
                     if (chosen.isNotEmpty()) {
                         LazyRow(
@@ -368,7 +369,7 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
                         ) {
                             items(chosen.toList(), key = { it.uri.toString() }) { item ->
                                 Box(Modifier.size(56.dp)) {
-                                    Thumb(item, Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)))
+                                    Thumb(item, Modifier.fillMaxSize().clip(Rounded(4.dp)))
                                     if (item.video) {
                                         Text(clock(item.durationMs), style = shadowed(11), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
                                     }
@@ -386,14 +387,14 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
                         Spacer(Modifier.weight(1f))
                         val ready = if (collage) chosen.size >= 2 else chosen.isNotEmpty()
                         Box(
-                            Modifier.clip(RoundedCornerShape(8.dp))
+                            Modifier.clip(Rounded(8.dp))
                                 .background(if (ready) Palette.Accent else Color(0xFF1C5A60))
                                 .clickable(enabled = ready) { if (collage) onCollage(chosen.map { it.uri }) else onDone(chosen.map { it.uri }) }
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
                         ) {
                             Text(
                                 if (ready) "Add (${chosen.size})" else "Add",
-                                style = Type.BodyStrong.copy(color = if (ready) Color.White else Color(0xFF7FA9AD), fontSize = 14.sp),
+                                style = Type.BodyStrong.copy(color = if (ready) Palette.AccentInk else Color(0xFF7FA9AD), fontSize = 14.sp),
                             )
                         }
                     }
@@ -440,7 +441,7 @@ private fun Tile(item: Item, place: Int, imported: Boolean, onOpen: () -> Unit, 
             Text(
                 "Imported",
                 style = Type.Small.copy(color = Color.White, fontSize = 10.sp),
-                modifier = Modifier.align(Alignment.TopStart).padding(4.dp).clip(RoundedCornerShape(3.dp))
+                modifier = Modifier.align(Alignment.TopStart).padding(4.dp).clip(Rounded(3.dp))
                     .background(Color(0x99000000)).padding(horizontal = 4.dp, vertical = 1.dp),
             )
         }
@@ -454,7 +455,7 @@ private fun Tile(item: Item, place: Int, imported: Boolean, onOpen: () -> Unit, 
                     .then(if (place >= 0) Modifier.background(Palette.Accent) else Modifier.border(1.5.dp, Color.White, CircleShape)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (place >= 0) Text("${place + 1}", style = Type.Small.copy(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                if (place >= 0) Text("${place + 1}", style = Type.Small.copy(color = Palette.AccentInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
             }
         }
     }
@@ -498,15 +499,15 @@ private fun MediaPreview(item: Item, place: Int, multiple: Boolean, onClose: () 
                             .then(if (place >= 0) Modifier.background(Palette.Accent) else Modifier.border(1.5.dp, Color.White, CircleShape)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (place >= 0) Text("${place + 1}", style = Type.Small.copy(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+                        if (place >= 0) Text("${place + 1}", style = Type.Small.copy(color = Palette.AccentInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
                     }
                 }
             }
         }
         Box(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(8.dp))
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(Rounded(8.dp))
                 .background(Palette.Accent).clickable(onClick = onAdd).padding(horizontal = 22.dp, vertical = 10.dp),
-        ) { Text("Add", style = Type.BodyStrong.copy(color = Color.White, fontSize = 14.sp)) }
+        ) { Text("Add", style = Type.BodyStrong.copy(color = Palette.AccentInk, fontSize = 14.sp)) }
     }
 }
 
@@ -543,7 +544,7 @@ private fun AlbumList(items: List<Item>, current: Long?, onChoose: (Long?) -> Un
                 Modifier.fillMaxWidth().clickable { onChoose(a.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Thumb(a.cover, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)))
+                Thumb(a.cover, Modifier.size(56.dp).clip(Rounded(6.dp)))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = Type.Body.copy(color = if (a.id == current) Palette.Accent else Color.White), maxLines = 1)

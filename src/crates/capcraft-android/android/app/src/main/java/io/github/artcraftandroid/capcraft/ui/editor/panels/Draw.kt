@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.graphics.BlurMaskFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -286,8 +287,8 @@ private fun render(projectPath: String, frameW: Int, frameH: Int): File? = runCa
 @Composable
 private fun BrushTile(brush: Brush, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF333333))
-            .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier)
+        Modifier.size(56.dp).clip(Rounded(8.dp)).background(shade(0xFF333333))
+            .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(8.dp)) else Modifier)
             .clickable(onClick = onClick),
     ) {
         Canvas(Modifier.fillMaxSize().padding(8.dp)) {
@@ -375,13 +376,13 @@ fun DrawPanel(vm: EditorViewModel) {
                 }
                 Spacer(Modifier.weight(1f))
                 // the pen and the eraser, side by side in one pill
-                Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF333333))) {
+                Row(Modifier.clip(Rounded(6.dp)).background(shade(0xFF333333))) {
                     Box(
-                        Modifier.size(44.dp, 32.dp).background(if (!Drawing.erasing) Color(0xFF4A4A4A) else Color.Transparent).clickable { Drawing.erasing = false },
+                        Modifier.size(44.dp, 32.dp).background(if (!Drawing.erasing) shade(0xFF4A4A4A) else Color.Transparent).clickable { Drawing.erasing = false },
                         contentAlignment = Alignment.Center,
                     ) { Glyph(LucideIcons.Pencil, if (!Drawing.erasing) Palette.Accent else Palette.DockText, size = 17.dp, description = "Pen") }
                     Box(
-                        Modifier.size(44.dp, 32.dp).background(if (Drawing.erasing) Color(0xFF4A4A4A) else Color.Transparent).clickable { Drawing.erasing = true },
+                        Modifier.size(44.dp, 32.dp).background(if (Drawing.erasing) shade(0xFF4A4A4A) else Color.Transparent).clickable { Drawing.erasing = true },
                         contentAlignment = Alignment.Center,
                     ) { Glyph(LucideIcons.Eraser, if (Drawing.erasing) Palette.Accent else Palette.DockText, size = 17.dp, description = "Eraser") }
                 }

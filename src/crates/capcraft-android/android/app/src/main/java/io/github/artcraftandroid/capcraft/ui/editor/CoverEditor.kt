@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,7 +108,7 @@ fun CoverEditor(vm: EditorViewModel, onClose: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text("Reset", style = Type.Body, modifier = Modifier.clickable { at = 0; tab = 0 }.padding(12.dp))
             Box(
-                Modifier.padding(end = 12.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(Palette.Accent)
+                Modifier.padding(end = 12.dp).height(32.dp).clip(Rounded(8.dp)).background(Palette.Accent)
                     .clickable {
                         val s = vm.session ?: return@clickable
                         val chosen = album
@@ -146,7 +146,7 @@ fun CoverEditor(vm: EditorViewModel, onClose: () -> Unit) {
             val boxH = with(density) { maxHeight.toPx() }
             val aspect = t.width.toFloat() / t.height.toFloat().coerceAtLeast(1f)
             val (w, h) = if (boxW / boxH > aspect) (boxH * aspect) to boxH else boxW to (boxW / aspect)
-            Box(Modifier.size(with(density) { w.toDp() }, with(density) { h.toDp() }).clip(RoundedCornerShape(6.dp)).background(Palette.Card)) {
+            Box(Modifier.size(with(density) { w.toDp() }, with(density) { h.toDp() }).clip(Rounded(6.dp)).background(Palette.Card)) {
                 val shown = if (tab == 1) album?.asImageBitmap() else picture
                 shown?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
             }

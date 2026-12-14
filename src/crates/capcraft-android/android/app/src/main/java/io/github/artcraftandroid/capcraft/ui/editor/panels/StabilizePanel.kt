@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -159,10 +160,10 @@ private fun StopSlider(chosen: Int, count: Int, enabled: Boolean, onChoose: (Int
             },
     ) {
         val cy = size.height / 2
-        drawLine(Color(0xFF4A4A4A), Offset(0f, cy), Offset(size.width, cy), 1.dp.toPx())
+        drawLine(shade(0xFF4A4A4A), Offset(0f, cy), Offset(size.width, cy), 1.dp.toPx())
         for (i in 1 until count) {
             val x = size.width * i / (count - 1)
-            drawLine(Color(0xFF6A6A6A), Offset(x, cy - 3.dp.toPx()), Offset(x, cy + 3.dp.toPx()), 1.dp.toPx())
+            drawLine(shade(0xFF6A6A6A), Offset(x, cy - 3.dp.toPx()), Offset(x, cy + 3.dp.toPx()), 1.dp.toPx())
         }
         val f = held ?: (chosen.toFloat() / (count - 1))
         val x = (size.width * f).coerceIn(0f, size.width)

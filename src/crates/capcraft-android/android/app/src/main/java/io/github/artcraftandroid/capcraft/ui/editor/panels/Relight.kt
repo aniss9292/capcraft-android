@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -173,8 +174,8 @@ fun RelightPanel(vm: EditorViewModel) {
                     val on = light === current
                     Column(Modifier.width(72.dp).clickable { set(light, null, null) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
-                            Modifier.size(60.dp).clip(RoundedCornerShape(6.dp))
-                                .then(if (on) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier),
+                            Modifier.size(60.dp).clip(Rounded(6.dp))
+                                .then(if (on) Modifier.border(2.dp, Color.White, Rounded(6.dp)) else Modifier),
                         ) { LightSample(light) }
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -195,7 +196,7 @@ fun RelightPanel(vm: EditorViewModel) {
 private fun LightSample(light: Light) {
     val key = Color(0xFF000000 or light.key)
     val fill = Color(0xFF000000 or light.fill)
-    Canvas(Modifier.fillMaxSize().background(Color(0xFF555555))) {
+    Canvas(Modifier.fillMaxSize().background(shade(0xFF555555))) {
         val w = size.width
         val h = size.height
         // the figure

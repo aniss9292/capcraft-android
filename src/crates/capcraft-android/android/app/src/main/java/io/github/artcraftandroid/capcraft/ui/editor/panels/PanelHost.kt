@@ -1,5 +1,8 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.RoundedTop
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
@@ -190,7 +193,7 @@ fun PanelFrame(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .clip(RoundedTop(12.dp))
             .background(Palette.DockSelected)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .navigationBarsPadding()
@@ -203,7 +206,7 @@ fun PanelFrame(
         } else {
             // a hairline sets the title bar apart from what it closes
             Column(Modifier.fillMaxWidth().height(full - 50.5.dp)) { content() }
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF3C3C3C)))
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(shade(0xFF3C3C3C)))
             bar()
         }
     }
@@ -370,7 +373,7 @@ fun CapSlider(
                             drawLine(track, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                             return@Canvas
                         }
-                        drawLine(Color(0xFF4A4A4A), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), size.height, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(shade(0xFF4A4A4A), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), size.height, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                         drawLine(Palette.Accent, androidx.compose.ui.geometry.Offset(size.width * zero, y), androidx.compose.ui.geometry.Offset(size.width * fraction, y), size.height, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                         if (centred) {
                             val x = size.width * zero
@@ -447,9 +450,9 @@ fun GridTile(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF333333))
-                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
+                .clip(Rounded(8.dp))
+                .background(shade(0xFF333333))
+                .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(8.dp)) else Modifier),
             contentAlignment = Alignment.Center,
         ) { content() }
         Spacer(Modifier.height(6.dp))
@@ -475,14 +478,14 @@ fun ChoiceTile(
         Box(
             Modifier
                 .size(size)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(Rounded(6.dp))
                 .background(Palette.Card)
                 .then(if (selected) Modifier.background(Color(0x22FFFFFF)) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             content()
             if (selected) {
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color.Transparent)) {
+                Box(Modifier.fillMaxSize().clip(Rounded(6.dp)).background(Color.Transparent)) {
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         drawRoundRect(
                             Color.White,
@@ -787,11 +790,11 @@ private fun VolumePanel(vm: EditorViewModel) {
             Spacer(Modifier.height(10.dp))
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 CLEANERS.forEachIndexed { i, (id, label, about) ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Color(0xFF333333)))
+                    if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(shade(0xFF333333)))
                     SwitchRow(label, about, id in chain) { toggle(id) }
                 }
                 if (!sound) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Color(0xFF333333)))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(shade(0xFF333333)))
                     // every clip with sound brought to this one's loudness, or the adjustment off them all
                     SwitchRow("Loudness adjustment", "Brings the other clips' sound to this clip's loudness.", LOUDNESS in chain) {
                         val want = LOUDNESS !in chain
@@ -823,7 +826,7 @@ fun SwitchRow(label: String, about: String, on: Boolean, onToggle: () -> Unit) {
                 checkedThumbColor = Color.White,
                 checkedTrackColor = Palette.Accent,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFF3A3A3A),
+                uncheckedTrackColor = shade(0xFF3A3A3A),
                 uncheckedBorderColor = Color.Transparent,
             ),
         )
@@ -849,13 +852,13 @@ private fun volumeToSlider(v: Float): Float = (if (v <= 100f) v * 5f else 500f +
 @Composable
 fun CheckChip(label: String, on: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+        Modifier.clip(Rounded(6.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))
+            Modifier.size(18.dp).clip(Rounded(4.dp))
                 .background(if (on) Palette.Accent else Color.Transparent)
-                .then(if (on) Modifier else Modifier.border(1.5.dp, Palette.TextSecondary, RoundedCornerShape(4.dp))),
+                .then(if (on) Modifier else Modifier.border(1.5.dp, Palette.TextSecondary, Rounded(4.dp))),
             contentAlignment = Alignment.Center,
         ) {
             if (on) Glyph(LucideIcons.Check, Palette.Black, size = 14.dp)
@@ -963,8 +966,8 @@ private fun RatioPanel(vm: EditorViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
-                        Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3A3A))
-                            .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier),
+                        Modifier.size(w.dp, h.dp).clip(Rounded(6.dp)).background(shade(0xFF3A3A3A))
+                            .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(6.dp)) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (r.w == 0) {
@@ -973,7 +976,7 @@ private fun RatioPanel(vm: EditorViewModel) {
                             // a small outline of the shape
                             val ow = (w * 0.42f).coerceAtMost(30f)
                             val oh = (ow / aspect).coerceAtMost(h * 0.5f)
-                            Box(Modifier.size((oh * aspect).dp, oh.dp).border(1.5.dp, Palette.DockText, RoundedCornerShape(2.dp)))
+                            Box(Modifier.size((oh * aspect).dp, oh.dp).border(1.5.dp, Palette.DockText, Rounded(2.dp)))
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -1066,7 +1069,7 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
                 }
             }
         }
-        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp).size(24.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF4A4A4A)))
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp).size(24.dp, 3.dp).clip(Rounded(2.dp)).background(shade(0xFF4A4A4A)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val none = if (query.isBlank() && !keptTab) 1 else 0
             if (keptTab && query.isBlank() && shown.isEmpty()) {
@@ -1120,7 +1123,7 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
         }
         if (chosen != null) {
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF2C2C2C)).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().background(shade(0xFF2C2C2C)).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("0.1s", style = Type.Small.copy(color = Palette.TextSecondary))
@@ -1139,8 +1142,8 @@ internal fun SearchField(value: String, onChange: (String) -> Unit, hint: String
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Row(
-        Modifier.padding(start = 12.dp, end = 4.dp).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF3A3A3A)).padding(horizontal = 10.dp),
+        Modifier.padding(start = 12.dp, end = 4.dp).fillMaxWidth().height(36.dp).clip(Rounded(8.dp))
+            .background(shade(0xFF3A3A3A)).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph(LucideIcons.Search, Palette.TextSecondary, size = 16.dp)

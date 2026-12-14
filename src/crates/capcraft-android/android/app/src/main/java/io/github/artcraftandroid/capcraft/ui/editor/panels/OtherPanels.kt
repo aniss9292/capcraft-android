@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -245,10 +246,10 @@ private fun AnimHeader(
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
         Box(
-            Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable { onQuery("") },
+            Modifier.size(32.dp).clip(CircleShape).background(shade(0xFF3A3A3A)).clickable { onQuery("") },
             contentAlignment = Alignment.Center,
         ) { Glyph(LucideIcons.Search, Palette.DockText, size = 16.dp, description = "Search animations") }
-        Box(Modifier.padding(horizontal = 8.dp).size(1.dp, 16.dp).background(Color(0xFF444444)))
+        Box(Modifier.padding(horizontal = 8.dp).size(1.dp, 16.dp).background(shade(0xFF444444)))
         Box(Modifier.size(32.dp).clickable(onClick = onKept), contentAlignment = Alignment.Center) {
             Glyph(LucideIcons.Bookmark, if (kept) Palette.Text else Palette.TextSecondary, size = 18.dp, description = "Favorites")
         }
@@ -603,7 +604,7 @@ fun BackgroundPanel(vm: EditorViewModel, tab: Int) {
                 0 -> {
                     // the eyedropper takes a colour from the preview
                     Box(
-                        Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable {
+                        Modifier.size(38.dp).clip(CircleShape).background(shade(0xFF3A3A3A)).clickable {
                             vm.pickColor = { rgb -> set(JSONObject().put("kind", "color").put("color", "#%06x".format(rgb and 0xFFFFFF))) }
                             vm.message = "Tap the preview to pick a colour"
                         },
@@ -611,10 +612,10 @@ fun BackgroundPanel(vm: EditorViewModel, tab: Int) {
                     ) { Glyph(LucideIcons.Pipette, Palette.DockText, size = 18.dp) }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable { set(null) },
+                        Modifier.size(38.dp).clip(CircleShape).background(shade(0xFF3A3A3A)).clickable { set(null) },
                         contentAlignment = Alignment.Center,
                     ) { Glyph(LucideIcons.CircleSlash, Palette.DockText, size = 18.dp) }
-                    Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 24.dp).background(Color(0xFF4A4A4A)))
+                    Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 24.dp).background(shade(0xFF4A4A4A)))
                     SWATCHES.forEach { hex ->
                         val on = kind == "color" && current?.optString("color").equals(hex, true)
                         Box(
@@ -657,8 +658,8 @@ fun BackgroundPanel(vm: EditorViewModel, tab: Int) {
 @Composable
 private fun BgTile(selected: Boolean, onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
     Box(
-        Modifier.padding(end = 14.dp).size(width = 58.dp, height = 58.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3A3A))
-            .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+        Modifier.padding(end = 14.dp).size(width = 58.dp, height = 58.dp).clip(Rounded(6.dp)).background(shade(0xFF3A3A3A))
+            .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(6.dp)) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
         content = content,
@@ -734,7 +735,7 @@ fun VoiceoverPanel(vm: EditorViewModel) {
                     Text(
                         p?.name ?: "None",
                         style = Type.Small.copy(color = if (on) Palette.Black else Palette.Text),
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) Palette.Text else Color(0xFF3A3A3A))
+                        modifier = Modifier.clip(Rounded(16.dp)).background(if (on) Palette.Text else shade(0xFF3A3A3A))
                             .clickable { voice = p; choosingVoice = false }.padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
@@ -750,7 +751,7 @@ fun VoiceoverPanel(vm: EditorViewModel) {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (recorder != null) {
-                        Box(Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).background(Color.White))
+                        Box(Modifier.size(20.dp).clip(Rounded(4.dp)).background(Color.White))
                     } else {
                         Glyph(LucideIcons.Mic, Color.White, size = 28.dp, description = "Record")
                     }
@@ -783,7 +784,7 @@ fun VoiceoverPanel(vm: EditorViewModel) {
                             inner()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(8.dp)).background(Palette.Card).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(160.dp).clip(Rounded(8.dp)).background(Palette.Card).padding(12.dp),
                 )
             },
         ) {

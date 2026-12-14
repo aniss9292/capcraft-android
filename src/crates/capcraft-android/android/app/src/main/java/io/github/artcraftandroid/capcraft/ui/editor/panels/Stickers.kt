@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.RectF
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -244,20 +245,20 @@ fun StickersPanel(vm: EditorViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                Modifier.size(38.dp).clip(Rounded(10.dp)).clickable {
                     photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 contentAlignment = Alignment.Center,
             ) { Glyph(LucideIcons.ImagePlus, Palette.DockText, size = 22.dp, description = "A photo of your own") }
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (query.isBlank() && shelf == -1) Color(0xFF3A3A3A) else Color.Transparent)
+                Modifier.size(38.dp).clip(Rounded(10.dp)).background(if (query.isBlank() && shelf == -1) shade(0xFF3A3A3A) else Color.Transparent)
                     .clickable { shelf = -1; query = "" },
                 contentAlignment = Alignment.Center,
             ) { Glyph(LucideIcons.Bookmark, Palette.DockText, size = 21.dp, description = "Favorites") }
             SHELVES.forEachIndexed { i, s ->
                 val on = query.isBlank() && i == shelf
                 Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color(0xFF3A3A3A) else Color.Transparent)
+                    Modifier.size(38.dp).clip(Rounded(10.dp)).background(if (on) shade(0xFF3A3A3A) else Color.Transparent)
                         .clickable { shelf = i; query = "" },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -278,7 +279,7 @@ fun StickersPanel(vm: EditorViewModel) {
         ChoiceGrid(shown.size, Modifier.weight(1f)) { i ->
             val s = shown[i]
             Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF333333))
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(Rounded(8.dp)).background(shade(0xFF333333))
                     .combinedClickable(
                         onClick = { add(s) },
                         onLongClick = { vm.message = if (Favorites.toggle(context, "sticker", s.key)) "Added to favorites" else "Removed from favorites" },

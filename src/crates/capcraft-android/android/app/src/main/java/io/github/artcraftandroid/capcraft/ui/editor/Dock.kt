@@ -1,5 +1,13 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import io.github.artcraftandroid.capcraft.ui.bounce
+import io.github.artcraftandroid.capcraft.ui.Design
+import io.github.artcraftandroid.capcraft.ui.RoundedTop
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -30,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -161,7 +168,9 @@ fun Dock(vm: EditorViewModel) {
     }
     val showBack = choosing || selected != null || level is DockLevel.Group
     val raised = choosing || selected != null || level is DockLevel.Group
-    Column(Modifier.fillMaxWidth().background(if (raised) Palette.DockSelected else Palette.Timeline)) {
+    // the expressive bar is a sheet of its own, round at the top
+    val sheet = if (Design.expressive) Modifier.clip(RoundedTop(12.dp)) else Modifier
+    Column(Modifier.fillMaxWidth().then(sheet).background(if (raised) Palette.DockSelected else Palette.Timeline)) {
         if (!raised) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.DockSelected))
         Row(
             Modifier.fillMaxWidth().height(EditorMetrics.DockHeight - if (raised) 0.dp else 1.dp),
@@ -172,7 +181,7 @@ fun Dock(vm: EditorViewModel) {
                     Modifier
                         .padding(start = 10.dp, end = 2.dp)
                         .size(32.dp, 58.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(if (Design.expressive) CircleShape else Rounded(5.dp))
                         .background(Palette.DockBack)
                         .clickable {
                             when {
@@ -225,17 +234,26 @@ private fun ToolItem(tool: Tool, width: androidx.compose.ui.unit.Dp = 60.dp) {
         Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 22.dp).background(Palette.DockBack))
         return
     }
+    val press = remember { MutableInteractionSource() }
     Column(
         Modifier
             .width(width)
             .fillMaxHeight()
-            .clickable(enabled = tool.enabled, onClick = tool.action)
-            .padding(top = 13.dp),
+            .bounce(press)
+            .clickable(interactionSource = press, indication = LocalIndication.current, enabled = tool.enabled, onClick = tool.action)
+            .padding(top = if (Design.expressive) 9.dp else 13.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val tint = if (tool.enabled) Palette.DockText else Palette.Disabled
-        Glyph(tool.icon, tint, size = 23.dp)
-        Spacer(Modifier.height(6.dp))
+        if (Design.expressive) {
+            Box(Modifier.size(44.dp, 30.dp).clip(CircleShape).background(Palette.CardPressed), contentAlignment = Alignment.Center) {
+                Glyph(tool.icon, tint, size = 20.dp)
+            }
+            Spacer(Modifier.height(4.dp))
+        } else {
+            Glyph(tool.icon, tint, size = 23.dp)
+            Spacer(Modifier.height(6.dp))
+        }
         Text(
             tool.label,
             style = Type.DockLabel.copy(color = tint, textAlign = TextAlign.Center),
@@ -609,7 +627,7 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
     ) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().padding(top = 76.dp)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .clip(RoundedTop(12.dp))
                 .background(Palette.DockSelected)
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
                 .navigationBarsPadding().imePadding(),
@@ -657,7 +675,7 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                     }
                     io.github.artcraftandroid.capcraft.ui.editor.panels.TRENDING_SOUNDS.forEach { name ->
                         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3A3A)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(52.dp).clip(Rounded(6.dp)).background(shade(0xFF3A3A3A)), contentAlignment = Alignment.Center) {
                                 Glyph(LucideIcons.Music, Palette.DockText, size = 22.dp)
                             }
                             Spacer(Modifier.width(14.dp))
@@ -667,7 +685,7 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                                 Text("00:%02d".format(kotlin.math.ceil(seconds).toInt()), style = Type.Small.copy(fontSize = 12.sp, color = Palette.TextSecondary))
                             }
                             Box(
-                                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF3A3A3A)).clickable {
+                                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(shade(0xFF3A3A3A)).clickable {
                                     io.github.artcraftandroid.capcraft.ui.editor.panels.addSoundFx(vm, name, scope)
                                     onClose()
                                 },
@@ -738,7 +756,7 @@ private fun EffectRow(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         line.forEach { e ->
             Column(Modifier.weight(1f).clickable { onPick(e) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp))) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(Rounded(6.dp))) {
                     io.github.artcraftandroid.capcraft.ui.editor.panels.PreviewTile(vm, e.id)
                 }
                 Spacer(Modifier.height(4.dp))

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Rounded
+import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -113,7 +114,7 @@ fun AudioEffectsPanel(vm: EditorViewModel) {
                 Box(Modifier.size(32.dp).clickable { searching = true }, contentAlignment = Alignment.Center) {
                     Glyph(LucideIcons.Search, Palette.DockText, size = 18.dp, description = "Search audio effects")
                 }
-                Box(Modifier.padding(horizontal = 10.dp).size(1.dp, 18.dp).background(Color(0xFF444444)))
+                Box(Modifier.padding(horizontal = 10.dp).size(1.dp, 18.dp).background(shade(0xFF444444)))
                 Text("All", style = Type.BodyStrong.copy(color = Palette.Text, fontSize = 15.sp))
             }
         }
@@ -140,8 +141,8 @@ fun AudioEffectsPanel(vm: EditorViewModel) {
 @Composable
 private fun SoundTile(name: String, selected: Boolean, bold: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3A3A))
-            .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(Rounded(6.dp)).background(shade(0xFF3A3A3A))
+            .then(if (selected) Modifier.border(2.dp, Color.White, Rounded(6.dp)) else Modifier)
             .clickable(onClick = onClick)
             .padding(3.dp),
         contentAlignment = Alignment.Center,
