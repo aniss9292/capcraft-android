@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import io.github.artcraftandroid.capcraft.ui.LoadingIndicator
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -273,7 +274,7 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
     BoxWithConstraints(modifier.background(Palette.EditorTop), contentAlignment = Alignment.Center) {
         val t = vm.timeline
         if (t == null) {
-            CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+            LoadingIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
             return@BoxWithConstraints
         }
         val density = LocalDensity.current
@@ -294,16 +295,21 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
         LaunchedEffect(t.name, frameW, frameH) {
             android.util.Log.i("CapCraft", "preview: project ${t.width}x${t.height} drawn at ${frameW}x${frameH} (${android.os.Build.SUPPORTED_ABIS.joinToString()})")
         }
-        val image = rememberFrames(vm, frameW, frameH, onFailure = { failure = it }, onShown = { failure = null })
+        // a 32-bit phone plays a plain timeline with its own video player (see plainRun), and the engine rests while that
+        // picture is on screen
+        val run = if (vm.playing) remember(t) { plainRun(t) } else null
+        var native by remember { mutableStateOf(false) }
+        val image = rememberFrames(vm, frameW, frameH, onFailure = { failure = it }, onShown = { failure = null }, resting = { native })
         Box(
             Modifier
                 .size(with(density) { shownW.toDp() }, with(density) { shownH.toDp() })
                 .background(Color.Black),
         ) {
-            image?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
+            if (run != null) NativeLane(vm, run, onLive = { native = it })
+            image?.takeIf { !native }?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
             failure?.let {
                 Text(
-                    "Preview failed: $it",
+                    "Couldn't draw the preview: $it",
                     style = Type.Small.copy(color = Color(0xFFFF8080)),
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
                 )
@@ -376,6 +382,7 @@ private fun rememberFrames(
     height: Int,
     onFailure: (String) -> Unit = {},
     onShown: () -> Unit = {},
+    resting: () -> Boolean = { false },
 ): ImageBitmap? {
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
     val buffers = remember { FrameBuffers() }
@@ -434,6 +441,11 @@ private fun rememberFrames(
                     // display frame the playhead reaches it; one the engine was too slow for is skipped, not caught up
                     // on, so the picture keeps time with the sound
                     androidx.compose.runtime.withFrameNanos { }
+                    // the phone's own player has the picture: nothing to draw, and nothing drawn to wait for
+                    if (resting()) {
+                        delay(50)
+                        continue
+                    }
                     val frame = frameAt(vm.playhead)
                     if (frame == shown) continue
                     if (shown >= 0 && frame > shown + 1) skipped += frame - shown - 1
@@ -652,7 +664,7 @@ private fun Busy(label: String) {
             Modifier.clip(Rounded(12.dp)).background(Palette.Panel).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
+            LoadingIndicator(Modifier.size(32.dp), strokeWidth = 2.5.dp)
             Spacer(Modifier.height(12.dp))
             Text(label, style = Type.Body)
         }

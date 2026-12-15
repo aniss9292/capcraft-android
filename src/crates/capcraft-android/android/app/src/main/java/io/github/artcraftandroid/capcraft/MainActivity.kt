@@ -1,5 +1,8 @@
 package io.github.artcraftandroid.capcraft
 
+import io.github.artcraftandroid.capcraft.ui.Reveal
+import io.github.artcraftandroid.capcraft.ui.arrive
+import io.github.artcraftandroid.capcraft.ui.LoadingIndicator
 import io.github.artcraftandroid.capcraft.ui.Design
 import android.content.Intent
 import android.net.Uri
@@ -85,17 +88,22 @@ private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     Box(Modifier.fillMaxSize()) {
         when (val s = screen) {
-            Screen.Home -> HomeScreen(
-                shared = shared,
-                consumeShared = consumeShared,
-                open = { path, incoming, then -> screen = Screen.Editor(path, incoming, then) },
-            )
-            is Screen.Editor -> EditorScreen(
-                path = s.path,
-                incoming = s.incoming,
-                then = s.then,
-                close = { screen = Screen.Home },
-            )
+            Screen.Home -> Box(Modifier.fillMaxSize().arrive()) {
+                HomeScreen(
+                    shared = shared,
+                    consumeShared = consumeShared,
+                    open = { path, incoming, then -> screen = Screen.Editor(path, incoming, then) },
+                )
+            }
+            is Screen.Editor -> Box(Modifier.fillMaxSize()) {
+                EditorScreen(
+                    path = s.path,
+                    incoming = s.incoming,
+                    then = s.then,
+                    close = { screen = Screen.Home },
+                )
+                Reveal()
+            }
         }
         io.github.artcraftandroid.capcraft.ui.common.MediaPickerHost()
     }
@@ -104,7 +112,7 @@ private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
 @Composable
 private fun Loading() {
     Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = Palette.Accent)
+        LoadingIndicator()
     }
 }
 

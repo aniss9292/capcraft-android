@@ -1,5 +1,8 @@
 package io.github.artcraftandroid.capcraft.ui.common
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import io.github.artcraftandroid.capcraft.ui.arrive
+import io.github.artcraftandroid.capcraft.ui.Settle
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -63,7 +66,7 @@ fun ActionSheet(
     ) {
         AnimatedVisibility(
             visibleState = shown,
-            enter = slideInVertically(tween(220)) { it },
+            enter = slideInVertically(tween(if (Design.expressive) 300 else 220, easing = if (Design.expressive) Settle else FastOutSlowInEasing)) { it },
             exit = slideOutVertically(tween(180)) { it },
         ) {
             Column(
@@ -134,6 +137,7 @@ fun ConfirmDialog(
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
+                .arrive()
                 .widthIn(max = 320.dp)
                 .clip(Rounded(14.dp))
                 .background(Palette.Panel),
@@ -182,7 +186,11 @@ fun Toast(message: String?, bottom: androidx.compose.ui.unit.Dp = 120.dp, onGone
         onGone()
     }
     Box(Modifier.fillMaxSize().padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
-        AnimatedVisibility(visible = true, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(
+            visible = true,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(240, easing = Settle)) { it / 2 },
+            exit = fadeOut(tween(120)),
+        ) {
             Box(
                 Modifier
                     .clip(Rounded(8.dp))

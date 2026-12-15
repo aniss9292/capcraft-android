@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.common
 
+import io.github.artcraftandroid.capcraft.ui.LoadingIndicator
 import io.github.artcraftandroid.capcraft.ui.Rounded
 import io.github.artcraftandroid.capcraft.ui.shade
 import android.Manifest
@@ -326,9 +327,9 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when {
-                all == null -> CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.align(Alignment.Center).size(28.dp), strokeWidth = 2.dp)
+                all == null -> LoadingIndicator(Modifier.align(Alignment.Center).size(28.dp), strokeWidth = 2.dp)
                 shown.isEmpty() -> Text(
-                    if (videos) "No videos" else "No photos",
+                    if (videos) "No videos found on this phone" else "No photos found on this phone",
                     style = Type.Small.copy(color = Palette.TextSecondary),
                     modifier = Modifier.align(Alignment.Center),
                 )

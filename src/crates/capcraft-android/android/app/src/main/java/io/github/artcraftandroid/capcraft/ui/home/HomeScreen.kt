@@ -1,5 +1,14 @@
 package io.github.artcraftandroid.capcraft.ui.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.AnimatedContent
+import io.github.artcraftandroid.capcraft.ui.Settle
+import io.github.artcraftandroid.capcraft.ui.LoadingIndicator
 import androidx.compose.material3.ColorScheme
 import io.github.artcraftandroid.capcraft.ui.typeface
 import androidx.compose.ui.semantics.Role
@@ -431,7 +440,15 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(Home.Background)) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val way = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(280, easing = Settle)) { way * it / 10 } + fadeIn(tween(220))) togetherWith fadeOut(tween(110))
+                    },
+                    label = "tab",
+                ) { page ->
+                when (page) {
                     0 -> EditTab(
                         projects = projects.orEmpty(),
                         onNewVideo = ::newVideo,
@@ -479,6 +496,7 @@ fun HomeScreen(
                         onTrashMenu = { trashMenu = it },
                     )
                     else -> MeTab(onLicences = { licences = true }, onAbout = { about = true }, onCleared = { message = it })
+                }
                 }
             }
             val picked = managing
@@ -948,7 +966,7 @@ private fun ProjectsTab(
             }
             when {
                 shown == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 }
                 shown.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
                     Text(if (searching && query.isNotBlank()) "No projects found" else "No projects yet", style = ink(14f, color = Home.Muted))
@@ -1100,7 +1118,7 @@ private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Box(
-                        if (Design.expressive) Modifier.size(64.dp, 32.dp).clip(CircleShape).background(if (on) Home.Round else Color.Transparent) else Modifier,
+                        if (Design.expressive) Modifier.size(64.dp, 32.dp).clip(CircleShape).background(animateColorAsState(if (on) Home.Round else Color.Transparent, tween(220), label = "pill").value) else Modifier,
                         contentAlignment = Alignment.Center,
                     ) {
                         when {

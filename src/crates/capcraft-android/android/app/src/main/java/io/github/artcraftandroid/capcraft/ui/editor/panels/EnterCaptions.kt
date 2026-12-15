@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Progress
 import io.github.artcraftandroid.capcraft.ui.Rounded
 import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
@@ -237,7 +238,7 @@ fun EnterCaptionsPage(vm: EditorViewModel) {
                     Spacer(Modifier.height(24.dp))
                     Text(label, style = Type.Small)
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = Palette.Accent, trackColor = Palette.Disabled)
+                    Progress(fraction, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
                     Text("Cancel", style = Type.BodyStrong, modifier = Modifier.clickable { runCatching { cancelSpeech() }; busy = null; afterDownload = false })
                 }

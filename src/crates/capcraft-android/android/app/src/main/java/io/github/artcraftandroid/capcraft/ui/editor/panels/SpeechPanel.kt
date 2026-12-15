@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.Progress
 import io.github.artcraftandroid.capcraft.ui.Rounded
 import io.github.artcraftandroid.capcraft.ui.shade
 import androidx.compose.foundation.background
@@ -194,12 +195,7 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
                 is Job.Running -> {
                     Text(j.label, style = Type.Small)
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { j.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Palette.Accent,
-                        trackColor = Palette.Disabled,
-                    )
+                    Progress(j.fraction, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
                     Text("Cancel", style = Type.BodyStrong, modifier = Modifier.clickable { runCatching { cancelSpeech() }; job = Job.Idle })
                 }
