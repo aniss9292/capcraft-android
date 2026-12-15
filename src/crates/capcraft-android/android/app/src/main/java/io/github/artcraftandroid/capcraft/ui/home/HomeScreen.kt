@@ -1,6 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
@@ -16,6 +17,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import io.github.artcraftandroid.capcraft.ui.bounce
 import io.github.artcraftandroid.capcraft.ui.Design
@@ -640,6 +643,20 @@ private fun EditTab(
     onAllProjects: () -> Unit,
     onSearch: () -> Unit,
 ) {
+    if (Design.expressive) ExpressiveEdit(projects, onNewVideo, onCaptions, onShortcut, onOpen, onAllProjects, onSearch)
+    else ClassicEdit(projects, onNewVideo, onCaptions, onShortcut, onOpen, onAllProjects, onSearch)
+}
+
+@Composable
+private fun ClassicEdit(
+    projects: List<ProjectSummary>,
+    onNewVideo: () -> Unit,
+    onCaptions: () -> Unit,
+    onShortcut: (Shortcut) -> Unit,
+    onOpen: (ProjectSummary) -> Unit,
+    onAllProjects: () -> Unit,
+    onSearch: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth()) {
             HeroArt(Modifier.matchParentSize())
@@ -717,6 +734,146 @@ private fun EditTab(
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/**
+ * The expressive Edit page: a greeting, one big card that starts a video, the recent projects as cards of their own
+ * and the tools as tonal tiles. The colours are the page's (the phone's, when it lends them), not a picture's.
+ */
+@Composable
+private fun ExpressiveEdit(
+    projects: List<ProjectSummary>,
+    onNewVideo: () -> Unit,
+    onCaptions: () -> Unit,
+    onShortcut: (Shortcut) -> Unit,
+    onOpen: (ProjectSummary) -> Unit,
+    onAllProjects: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    val shape = Palette.Accent.copy(alpha = 0.16f)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("CapCraft", style = ink(14f, FontWeight.SemiBold, Palette.Accent))
+                Text("Make your next video", style = ink(30f, FontWeight.Bold))
+            }
+            val press = remember { MutableInteractionSource() }
+            Box(
+                Modifier.size(48.dp).bounce(press).clip(CircleShape).background(Home.Round)
+                    .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onSearch),
+                contentAlignment = Alignment.Center,
+            ) { Glyph(LucideIcons.Search, Home.Ink, size = 22.dp, description = "Search projects") }
+        }
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Palette.Container)) {
+            // two soft shapes behind the words, in the accent
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(shape, size.height * 0.7f, Offset(size.width * 0.98f, size.height * 0.05f))
+                rotate(18f, Offset(size.width * 0.86f, size.height * 0.92f)) {
+                    val side = size.height * 0.5f
+                    drawRoundRect(shape, Offset(size.width * 0.86f - side / 2, size.height * 0.92f - side / 2), Size(side, side), CornerRadius(side * 0.32f))
+                }
+            }
+            Column(Modifier.padding(24.dp)) {
+                Text("Start something new", style = ink(24f, FontWeight.Bold, Palette.OnContainer))
+                Spacer(Modifier.height(4.dp))
+                Text("Pick your clips, cut them together, add music and text.", style = ink(14f, color = Palette.OnContainer.copy(alpha = 0.82f)))
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroButton("New video", LucideIcons.Plus, filled = true, onClick = onNewVideo)
+                    HeroButton("Edit photo", LucideIcons.Image, filled = false, onClick = onCaptions)
+                }
+            }
+        }
+        if (projects.isNotEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Recent", style = ink(20f, FontWeight.Bold), modifier = Modifier.weight(1f))
+                Text(
+                    "See all",
+                    style = ink(14f, FontWeight.Medium),
+                    modifier = Modifier.clip(CircleShape).background(Home.Round).clickable(onClick = onAllProjects).padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(projects.take(12), key = { it.path }) { p -> RecentCard(p) { onOpen(p) } }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+        Text("Tools", style = ink(20f, FontWeight.Bold), modifier = Modifier.padding(horizontal = 24.dp))
+        Spacer(Modifier.height(12.dp))
+        SHORTCUTS.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { s -> ToolTile(s, Modifier.weight(1f)) { onShortcut(s) } }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** A pill button on the hero card: filled in the accent, or tonal on the page's own colour. */
+@Composable
+private fun HeroButton(label: String, icon: ImageVector, filled: Boolean, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val tint = if (filled) Palette.AccentInk else Home.Ink
+    Row(
+        Modifier.height(52.dp).bounce(press).clip(CircleShape).background(if (filled) Palette.Accent else Home.Background)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Glyph(icon, tint, size = 20.dp)
+        Text(label, style = ink(16f, FontWeight.SemiBold, tint), maxLines = 1)
+    }
+}
+
+/** A recent project as a card: its cover with the length over a corner, its name and day under. */
+@Composable
+private fun RecentCard(p: ProjectSummary, onClick: () -> Unit) {
+    val cover = rememberCover(p)
+    val press = remember { MutableInteractionSource() }
+    Column(
+        Modifier.width(156.dp).bounce(press).clip(RoundedCornerShape(24.dp)).background(Home.Tile)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick),
+    ) {
+        Box(Modifier.fillMaxWidth().height(104.dp).background(Home.Field), contentAlignment = Alignment.Center) {
+            if (cover != null) {
+                Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Glyph(LucideIcons.Film, Home.Muted, size = 28.dp)
+            }
+            if (!isPhoto(p) && p.durationUs > 0) {
+                Text(
+                    clock(p.durationUs),
+                    style = ink(11f, FontWeight.Medium, Color.White),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(p.name.ifBlank { "Untitled" }, style = ink(14f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stamp(p.modifiedMs), style = ink(12f, color = Home.Muted), maxLines = 1)
+        }
+    }
+}
+
+/** A tool as a tonal tile: its icon on a pill, its name under. */
+@Composable
+private fun ToolTile(s: Shortcut, modifier: Modifier, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    Column(
+        modifier.bounce(press).clip(RoundedCornerShape(24.dp)).background(Home.Tile)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick).padding(vertical = 16.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(56.dp, 40.dp).clip(CircleShape).background(Home.Round), contentAlignment = Alignment.Center) {
+            Glyph(s.icon, Home.Ink, size = 22.dp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(s.label, style = ink(13f, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -881,7 +1038,8 @@ private fun ProjectsTab(
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                     Row(
-                        Modifier.weight(1f).height(38.dp).clip(Rounded(8.dp)).background(Home.Tile).padding(horizontal = 10.dp),
+                        Modifier.weight(1f).height(if (Design.expressive) 48.dp else 38.dp).clip(if (Design.expressive) CircleShape else Rounded(8.dp)).background(Home.Tile)
+                            .padding(horizontal = if (Design.expressive) 16.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Glyph(LucideIcons.Search, Home.Muted, size = 18.dp)
@@ -904,14 +1062,27 @@ private fun ProjectsTab(
                         modifier = Modifier.clickable { query = ""; onSearching(false) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 } else {
-                    Text("Projects", style = ink(22f, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(Rounded(22.dp)).clickable { onSearching(true) }, contentAlignment = Alignment.Center) {
+                    Text(
+                        "Projects",
+                        style = ink(if (Design.expressive) 30f else 22f, FontWeight.Bold),
+                        modifier = Modifier.weight(1f).padding(start = if (Design.expressive) 8.dp else 0.dp),
+                    )
+                    Box(
+                        Modifier.size(if (Design.expressive) 48.dp else 44.dp).clip(Rounded(22.dp)).then(if (Design.expressive) Modifier.background(Home.Round) else Modifier)
+                            .clickable { onSearching(true) },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Glyph(LucideIcons.Search, Home.Ink, size = 24.dp, description = "Search projects")
                     }
                 }
             }
             // the shelves along the top, as the reference has its Local and Trash
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            if (Design.expressive) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterPill("Local", !showingTrash) { onShowTrash(false) }
+                    FilterPill("Trash", showingTrash) { onShowTrash(true) }
+                }
+            } else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 listOf("Local" to false, "Trash" to true).forEach { (label, isTrash) ->
                     val on = showingTrash == isTrash
                     Column(
@@ -924,7 +1095,7 @@ private fun ProjectsTab(
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Home.Hairline))
+            if (!Design.expressive) Box(Modifier.fillMaxWidth().height(1.dp).background(Home.Hairline))
             if (showingTrash) {
                 Text(
                     "Projects here are deleted for good after 30 days.",
@@ -944,9 +1115,9 @@ private fun ProjectsTab(
                 return@Column
             }
             if (!projects.isNullOrEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = if (Design.expressive) 4.dp else 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Video", "Photo").forEachIndexed { i, name ->
-                        Box(
+                        if (Design.expressive) FilterPill(name, i == kind) { kind = i } else Box(
                             Modifier.height(34.dp).clip(Rounded(8.dp))
                                 .border(if (i == kind) 1.5.dp else 1.dp, if (i == kind) Home.Ink else Home.Hairline, Rounded(8.dp))
                                 .clickable { kind = i }.padding(horizontal = 18.dp),
@@ -959,8 +1130,10 @@ private fun ProjectsTab(
                     Text("$count project${if (count == 1) "" else "s"}", style = ink(16f, FontWeight.Medium), modifier = Modifier.weight(1f))
                     Text(
                         if (managing == null) "Select" else "Done",
-                        style = ink(15f, color = Home.Muted),
-                        modifier = Modifier.clickable { onManaging(if (managing == null) emptySet() else null) }.padding(8.dp),
+                        style = ink(15f, if (Design.expressive) FontWeight.Medium else FontWeight.Normal, if (Design.expressive) Home.Ink else Home.Muted),
+                        modifier = Modifier.clip(CircleShape).then(if (Design.expressive) Modifier.background(Home.Round) else Modifier)
+                            .clickable { onManaging(if (managing == null) emptySet() else null) }
+                            .padding(horizontal = if (Design.expressive) 16.dp else 8.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -969,7 +1142,11 @@ private fun ProjectsTab(
                     LoadingIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 }
                 shown.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
-                    Text(if (searching && query.isNotBlank()) "No projects found" else "No projects yet", style = ink(14f, color = Home.Muted))
+                    Text(
+                        if (searching && query.isNotBlank()) "No projects match that name" else "No projects yet. Tap Create to start your first video.",
+                        style = ink(14f, color = Home.Muted),
+                        modifier = Modifier.padding(horizontal = 32.dp),
+                    )
                 }
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(shown, key = { it.path }) { p ->
@@ -986,7 +1163,25 @@ private fun ProjectsTab(
                 }
             }
         }
-        if (managing == null && !showingTrash) {
+        if (managing == null && !showingTrash && Design.expressive) {
+            val press = remember { MutableInteractionSource() }
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp)
+                    .height(56.dp)
+                    .bounce(press)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Palette.Container)
+                    .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onCreate)
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Glyph(LucideIcons.Plus, Palette.OnContainer, size = 22.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Create", style = ink(16f, FontWeight.SemiBold, Palette.OnContainer))
+            }
+        } else if (managing == null && !showingTrash) {
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -1008,6 +1203,25 @@ private fun ProjectsTab(
     }
 }
 
+/** An expressive filter chip: outlined, then filled with a check once chosen. */
+@Composable
+private fun FilterPill(label: String, on: Boolean, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (on) Home.Round else Color.Transparent, tween(200), label = "chip")
+    val edge = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.height(36.dp).animateContentSize().clip(edge).background(fill)
+            .then(if (on) Modifier else Modifier.border(1.dp, Home.Hairline, edge))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (on) {
+            Glyph(LucideIcons.Check, Home.Ink, size = 16.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, style = ink(14f, FontWeight.Medium, if (on) Home.Ink else Home.Muted))
+    }
+}
+
 /** Whether [p] was made as a photo (Edit photo, Smart lighting, a collage of photos). */
 private fun isPhoto(p: ProjectSummary) = java.io.File(p.path, io.github.artcraftandroid.capcraft.ui.editor.PHOTO_MARK).exists()
 
@@ -1015,10 +1229,15 @@ private fun isPhoto(p: ProjectSummary) = java.io.File(p.path, io.github.artcraft
 private fun ProjectRow(p: ProjectSummary, ticked: Boolean?, onOpen: () -> Unit, onMenu: () -> Unit) {
     val cover = rememberCover(p)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .then(if (Design.expressive) Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(24.dp)).background(Home.Tile) else Modifier)
+            .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(74.dp).clip(Rounded(6.dp)).background(Home.Tile), contentAlignment = Alignment.Center) {
+        Box(
+            (if (Design.expressive) Modifier.size(104.dp, 74.dp) else Modifier.size(74.dp)).clip(Rounded(6.dp)).background(if (Design.expressive) Home.Field else Home.Tile),
+            contentAlignment = Alignment.Center,
+        ) {
             if (cover != null) {
                 Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
@@ -1154,14 +1373,18 @@ private fun MeTab(onLicences: () -> Unit, onAbout: () -> Unit, onCleared: (Strin
     LaunchedEffect(Unit) { cache = withContext(Threads.commands) { cacheSize(context) } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Settings", style = ink(if (Design.expressive) 28f else 22f, FontWeight.Bold))
+            Text("Settings", style = ink(if (Design.expressive) 30f else 22f, FontWeight.Bold), modifier = Modifier.padding(start = if (Design.expressive) 8.dp else 0.dp))
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            SettingLabel("Appearance")
             DesignRow()
-            SettingRow("Clear cache", cache?.let(::size) ?: "") { clearing = true }
-            SettingRow("Licences", null, onLicences)
-            SettingRow("About CapCraft", null, onAbout)
-            SettingRow("Version", version, null)
+            SettingLabel("Storage")
+            SettingRow("Clear cache", cache?.let(::size) ?: "", LucideIcons.Trash2) { clearing = true }
+            SettingLabel("About")
+            SettingRow("Licences", null, LucideIcons.FileText, Slot.First, onLicences)
+            SettingRow("About CapCraft", null, LucideIcons.Info, Slot.Middle, onAbout)
+            SettingRow("Version", version, LucideIcons.Sparkles, Slot.Last, null)
+            if (Design.expressive) Spacer(Modifier.height(24.dp))
         }
     }
     if (clearing) {
@@ -1215,11 +1438,13 @@ private fun shareDiagnostics(context: android.content.Context) {
 @Composable
 private fun DesignRow() {
     val context = LocalContext.current
+    val both = Design.expressive && Design.canBeDynamic
     Row(
-        settingCard().toggleable(Design.expressive, role = Role.Switch) { Design.choose(context, it) }
+        settingCard(if (both) Slot.First else Slot.Only).toggleable(Design.expressive, role = Role.Switch) { Design.choose(context, it) }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        RowIcon(LucideIcons.Sparkles)
         Column(Modifier.weight(1f)) {
             Text("Material 3 Expressive", style = ink(16f))
             Text("Rounder shapes, tonal colours and springy buttons", style = ink(13f, color = Home.Muted))
@@ -1230,10 +1455,11 @@ private fun DesignRow() {
     // the phone's own colours, on the Androids that have them to lend
     if (Design.expressive && Design.canBeDynamic) {
         Row(
-            settingCard().toggleable(Design.dynamic, role = Role.Switch) { Design.chooseDynamic(context, it) }
+            settingCard(Slot.Last).toggleable(Design.dynamic, role = Role.Switch) { Design.chooseDynamic(context, it) }
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            RowIcon(LucideIcons.Palette)
             Column(Modifier.weight(1f)) {
                 Text("Dynamic colours", style = ink(16f))
                 Text("Take the colours from your wallpaper", style = ink(13f, color = Home.Muted))
@@ -1245,19 +1471,44 @@ private fun DesignRow() {
     if (!Design.expressive) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
 }
 
+/** Where a row sits in its group: the expressive look joins rows into one card, with big corners at the ends and small between. */
+private enum class Slot { Only, First, Middle, Last }
+
+private fun slotShape(slot: Slot): Shape = when (slot) {
+    Slot.Only -> RoundedCornerShape(24.dp)
+    Slot.First -> RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp)
+    Slot.Middle -> RoundedCornerShape(6.dp)
+    Slot.Last -> RoundedCornerShape(6.dp, 6.dp, 24.dp, 24.dp)
+}
+
 /** A settings row's ground: a tonal card of its own in the expressive look, the bare page in the classic. */
 @Composable
-private fun settingCard(): Modifier = if (Design.expressive) {
-    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(Rounded(12.dp)).background(Home.Tile)
+private fun settingCard(slot: Slot = Slot.Only): Modifier = if (Design.expressive) {
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp).clip(slotShape(slot)).background(Home.Tile)
 } else {
     Modifier.fillMaxWidth()
 }
 
+/** The small heading over a group of settings (the expressive look only). */
+@Composable
+private fun SettingLabel(text: String) {
+    if (Design.expressive) Text(text, style = ink(13f, FontWeight.SemiBold, Palette.Accent), modifier = Modifier.padding(start = 32.dp, top = 20.dp, bottom = 8.dp))
+}
+
+/** The round tonal icon at the left of an expressive settings row. */
+@Composable
+private fun RowIcon(icon: ImageVector) {
+    if (!Design.expressive) return
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Home.Round), contentAlignment = Alignment.Center) { Glyph(icon, Home.Ink, size = 20.dp) }
+    Spacer(Modifier.width(16.dp))
+}
+
 /** One settings row: the label, then a value or (when it opens something) a chevron. */
 @Composable
-private fun SettingRow(label: String, value: String?, onClick: (() -> Unit)?) {
-    Column(settingCard().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+private fun SettingRow(label: String, value: String?, icon: ImageVector? = null, slot: Slot = Slot.Only, onClick: (() -> Unit)?) {
+    Column(settingCard(slot).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) RowIcon(icon)
             Text(label, style = ink(16f), modifier = Modifier.weight(1f))
             if (!value.isNullOrEmpty()) Text(value, style = ink(15f, color = Home.Muted))
             if (onClick != null && value == null) Glyph(LucideIcons.ChevronRight, Home.Muted, size = 20.dp)

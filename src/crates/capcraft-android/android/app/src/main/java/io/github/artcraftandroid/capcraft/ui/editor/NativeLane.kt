@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.widget.VideoView
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,8 +15,13 @@ import io.github.artcraftandroid.capcraft.core.ClipView
 import io.github.artcraftandroid.capcraft.core.RowKind
 import io.github.artcraftandroid.capcraft.core.TimelineView
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 
 /**
@@ -59,16 +65,40 @@ private class Lane {
     var clip: ClipView? = null
 }
 
+/** Opens [path] and answers once the player is ready, muted: the engine plays the sound. [fail] hears a later error. */
+private suspend fun VideoView.load(path: String, fail: () -> Unit): MediaPlayer = suspendCancellableCoroutine { wait ->
+    setOnPreparedListener { player ->
+        player.setVolume(0f, 0f)
+        if (wait.isActive) wait.resume(player)
+    }
+    setOnErrorListener { _, _, _ ->
+        if (wait.isActive) wait.resumeWithException(IllegalStateException("the player could not open $path")) else fail()
+        true
+    }
+    setVideoPath(path)
+}
+
+/** Moves the player to [ms] of the file, and answers once the picture there is up. */
+private suspend fun MediaPlayer.seek(ms: Long) = suspendCancellableCoroutine { wait ->
+    setOnSeekCompleteListener { if (wait.isActive) wait.resume(Unit) }
+    seekTo(ms.coerceAtLeast(0L), MediaPlayer.SEEK_CLOSEST)
+}
+
 /**
- * The player over [run], following the playhead: it loads the clip the playhead is in, starts it where the playhead is
- * (muted: the engine plays the sound and keeps the clock) and puts it right if it drifts. [onLive] says whether its
- * picture is on screen; until it is, and between clips, the engine's picture stays.
+ * The player over [run], following the playhead. It is ready before Play is pressed: the clip under the playhead is
+ * loaded and parked on the exact frame, and that frame - the file's own picture, at full quality - is what shows while
+ * paused, so Play only starts it and Stop only parks it again, with no change of picture either way. It plays muted (the
+ * engine plays the sound and keeps the clock) and is put right if it drifts.
+ *
+ * [onLive] says whether its picture is the one on screen. It is not while the playhead is being dragged, nor while a
+ * clip loads: then the engine draws, as it does for anything the player cannot show.
  */
 @Composable
 internal fun NativeLane(vm: EditorViewModel, run: List<ClipView>, onLive: (Boolean) -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
     val lane = remember { Lane() }
     AndroidView(
-        factory = { context -> VideoView(context).also { lane.view = it } },
+        // the engine plays the sound; the player must not take the focus from it
+        factory = { context -> VideoView(context).also { it.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE); lane.view = it } },
         onRelease = {
             runCatching { it.stopPlayback() }
             lane.view = null
@@ -77,36 +107,59 @@ internal fun NativeLane(vm: EditorViewModel, run: List<ClipView>, onLive: (Boole
         },
         modifier = modifier,
     )
+    fun clipAt(us: Long) = run.firstOrNull { us >= it.startUs && us < it.startUs + it.durationUs }
     // the source position the playhead means in the clip
     fun wanted(clip: ClipView) = clip.sourceStartUs + (vm.playhead - clip.startUs)
     LaunchedEffect(run) {
-        snapshotFlow { run.firstOrNull { vm.playhead >= it.startUs && vm.playhead < it.startUs + it.durationUs } }
-            .distinctUntilChangedBy { it?.id }
-            .collect { clip ->
-                onLive(false)
-                val view = lane.view ?: return@collect
-                lane.player = null
-                lane.clip = clip
+        var wasPlaying = false
+        // while playing the playhead is the clock's, so only the clip it is in matters; at rest, where it is
+        snapshotFlow { vm.playing.let { playing -> Triple(clipAt(vm.playhead)?.id, playing, if (playing) 0L else vm.playhead) } }
+            .distinctUntilChanged()
+            .collectLatest { (id, playing, _) ->
+                val view = lane.view ?: return@collectLatest
+                val clip = run.firstOrNull { it.id == id }
+                val stopping = wasPlaying && !playing
+                wasPlaying = playing
                 if (clip == null) {
-                    runCatching { view.pause() }
-                    return@collect
-                }
-                view.setOnInfoListener { _, what, _ ->
-                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && lane.clip === clip) onLive(true)
-                    true
-                }
-                // the engine's picture carries on if the player cannot
-                view.setOnErrorListener { _, _, _ ->
                     onLive(false)
-                    true
+                    lane.clip = null
+                    lane.player = null
+                    runCatching { view.pause() }
+                    return@collectLatest
                 }
-                view.setOnPreparedListener { player ->
-                    lane.player = player
-                    player.setVolume(0f, 0f)
-                    player.setOnSeekCompleteListener { view.start() }
-                    player.seekTo((wanted(clip) / 1000L).coerceAtLeast(0L), MediaPlayer.SEEK_CLOSEST)
+                try {
+                    // a finger on the timeline: the engine draws what it passes, and the player parks once it rests
+                    if (!playing && !stopping) {
+                        onLive(false)
+                        delay(250)
+                    }
+                    val parked = lane.player
+                    val player = if (parked != null && lane.clip?.path == clip.path) {
+                        parked
+                    } else {
+                        onLive(false)
+                        lane.player = null
+                        view.load(clip.path) { onLive(false) }.also { lane.player = it }
+                    }
+                    lane.clip = clip
+                    if (playing) {
+                        val have = runCatching { player.currentPosition * 1000L }.getOrDefault(Long.MIN_VALUE)
+                        // parked where the playhead is, it starts at once
+                        if (abs(have - wanted(clip)) > 80_000L) player.seek(wanted(clip) / 1000L)
+                        view.start()
+                    } else {
+                        runCatching { view.pause() }
+                        player.seek(wanted(clip) / 1000L)
+                    }
+                    onLive(true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // the engine's picture carries on if the player cannot
+                    android.util.Log.w("CapCraft", "native lane: ${e.message}")
+                    onLive(false)
+                    lane.player = null
                 }
-                view.setVideoPath(clip.path)
             }
     }
     // a player runs at its own pace, the clock at the sound's: put the picture right when they part
@@ -115,7 +168,7 @@ internal fun NativeLane(vm: EditorViewModel, run: List<ClipView>, onLive: (Boole
             delay(400)
             val player = lane.player
             val clip = lane.clip
-            if (player == null || clip == null) continue
+            if (player == null || clip == null || !vm.playing) continue
             val have = runCatching { player.currentPosition * 1000L }.getOrNull() ?: continue
             val want = wanted(clip)
             if (abs(have - want) > 300_000L) runCatching { player.seekTo((want / 1000L).coerceAtLeast(0L), MediaPlayer.SEEK_CLOSEST) }

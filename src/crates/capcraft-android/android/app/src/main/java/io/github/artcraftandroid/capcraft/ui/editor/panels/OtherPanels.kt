@@ -67,8 +67,15 @@ import org.json.JSONObject
 
 // ── Animation ──
 
-/** One animation preset: the keys it puts on a clip, as (property, at 0..1 of its run, value). */
-private data class Anim(val name: String, val category: String, val keys: (base: Base) -> List<Triple<String, Double, Double>>)
+/** How a preset's keys are approached, as a CSS timing function's two control points. */
+private val SMOOTH = listOf(0.42, 0.0, 0.58, 1.0)
+private val EXPO_OUT = listOf(0.16, 1.0, 0.3, 1.0)
+private val EXPO_IN = listOf(0.7, 0.0, 0.84, 0.0)
+private val SOFT_OUT = listOf(0.25, 0.1, 0.25, 1.0)
+private val LINEAR = listOf(0.0, 0.0, 1.0, 1.0)
+
+/** One animation preset: the keys it puts on a clip, as (property, at 0..1 of its run, value), and how they are eased. */
+private data class Anim(val name: String, val category: String, val ease: List<Double> = SMOOTH, val keys: (base: Base) -> List<Triple<String, Double, Double>>)
 
 /** The clip's resting values the keys lead to or from. */
 private data class Base(val scale: Double, val x: Double, val y: Double, val rotation: Double, val opacity: Double)
@@ -77,7 +84,115 @@ private data class Base(val scale: Double, val x: Double, val y: Double, val rot
 private fun run(property: String, vararg stops: Pair<Double, Double>) = stops.map { (at, v) -> Triple(property, at, v) }
 
 /** The same preset played backwards, an in turned into an out. */
-private fun backwards(name: String, of: Anim) = Anim(name, of.category) { b -> of.keys(b).map { (p, at, v) -> Triple(p, 1.0 - at, v) } }
+private fun backwards(name: String, of: Anim) =
+    // played the other way, an ease-out is an ease-in: the curve is turned about its middle
+    Anim(name, of.category, listOf(1 - of.ease[2], 1 - of.ease[3], 1 - of.ease[0], 1 - of.ease[1])) { b -> of.keys(b).map { (p, at, v) -> Triple(p, 1.0 - at, v) } }
+
+/** A property's value at a sine's phase, for the presets that sway: [turns] full waves over the run, [steps] keys. */
+private fun wave(property: String, steps: Int, rest: Double, amplitude: Double, turns: Double = 1.0, phase: Double = 0.0) =
+    (0..steps).map { i -> Triple(property, i.toDouble() / steps, rest + amplitude * kotlin.math.sin(i.toDouble() / steps * turns * 2 * Math.PI + phase)) }
+
+/** In, out and combo presets with real weight: a hard start, a long settle (the curves are expo, not the default's gentle S). */
+private val PRO_IN = listOf(
+    Anim("Velocity zoom", "Pro", EXPO_OUT) { b -> run("scale", 0.0 to b.scale * 2.2, 0.6 to b.scale * 0.97, 1.0 to b.scale) + run("opacity", 0.0 to 0.0, 0.25 to b.opacity) },
+    Anim("Whip pan", "Pro", EXPO_OUT) { b ->
+        run("offsetX", 0.0 to b.x + 1.4, 0.7 to b.x - 0.03, 1.0 to b.x) + run("rotation", 0.0 to b.rotation + 8, 0.7 to b.rotation - 1, 1.0 to b.rotation) +
+            run("opacity", 0.0 to 0.0, 0.2 to b.opacity)
+    },
+    Anim("Elastic impact", "Pro", EXPO_OUT) { b ->
+        run("scale", 0.0 to b.scale * 2.4, 0.3 to b.scale * 0.88, 0.5 to b.scale * 1.06, 0.7 to b.scale * 0.98, 1.0 to b.scale) + run("opacity", 0.0 to 0.0, 0.15 to b.opacity)
+    },
+    Anim("Focus pull", "Pro", SOFT_OUT) { b -> run("scale", 0.0 to b.scale * 1.18, 1.0 to b.scale) + run("opacity", 0.0 to 0.0, 0.5 to b.opacity) },
+    Anim("Radial expand", "Pro", EXPO_OUT) { b -> run("scale", 0.0 to 0.0, 1.0 to b.scale) + run("rotation", 0.0 to b.rotation - 120, 1.0 to b.rotation) },
+    Anim("Fly in", "Pro", EXPO_OUT) { b ->
+        run("offsetY", 0.0 to b.y + 0.7, 1.0 to b.y) + run("scale", 0.0 to b.scale * 0.55, 1.0 to b.scale) +
+            run("rotation", 0.0 to b.rotation - 10, 1.0 to b.rotation) + run("opacity", 0.0 to 0.0, 0.4 to b.opacity)
+    },
+    Anim("Streak in", "Pro", EXPO_OUT) { b ->
+        run("offsetX", 0.0 to b.x - 0.9, 0.8 to b.x + 0.02, 1.0 to b.x) + run("scale", 0.0 to b.scale * 0.9, 1.0 to b.scale) + run("opacity", 0.0 to 0.0, 0.3 to b.opacity)
+    },
+    // a stutter of jumps and flickers, without the colour split a shader would add
+    Anim("Glitch in", "Pro", LINEAR) { b ->
+        run("offsetX", 0.0 to b.x + 0.06, 0.1 to b.x - 0.05, 0.2 to b.x + 0.04, 0.3 to b.x - 0.03, 0.4 to b.x + 0.02, 0.5 to b.x, 1.0 to b.x) +
+            run("scale", 0.0 to b.scale * 1.08, 0.3 to b.scale * 0.97, 0.6 to b.scale * 1.02, 1.0 to b.scale) +
+            run("opacity", 0.0 to 0.0, 0.1 to b.opacity, 0.18 to b.opacity * 0.2, 0.28 to b.opacity, 0.36 to b.opacity * 0.5, 0.5 to b.opacity, 1.0 to b.opacity)
+    },
+    Anim("Spiral in", "Pro", EXPO_OUT) { b ->
+        run("rotation", 0.0 to b.rotation - 270, 1.0 to b.rotation) + run("scale", 0.0 to b.scale * 0.3, 1.0 to b.scale) +
+            run("offsetX", 0.0 to b.x + 0.3, 1.0 to b.x) + run("offsetY", 0.0 to b.y - 0.3, 1.0 to b.y) + run("opacity", 0.0 to 0.0, 0.4 to b.opacity)
+    },
+)
+
+private fun proIn(name: String) = PRO_IN.first { it.name == name }
+
+private val PRO_OUT = listOf(
+    backwards("Velocity zoom out", proIn("Velocity zoom")),
+    backwards("Whip pan out", proIn("Whip pan")),
+    backwards("Recoil", proIn("Elastic impact")),
+    backwards("Focus out", proIn("Focus pull")),
+    backwards("Radial collapse", proIn("Radial expand")),
+    backwards("Fly out", proIn("Fly in")),
+    backwards("Streak out", proIn("Streak in")),
+    backwards("Glitch out", proIn("Glitch in")),
+    backwards("Spiral out", proIn("Spiral in")),
+    Anim("Gravity drop", "Pro", EXPO_IN) { b ->
+        run("offsetY", 0.0 to b.y, 1.0 to b.y + 1.4) + run("rotation", 0.0 to b.rotation, 1.0 to b.rotation + 14) +
+            run("opacity", 0.0 to b.opacity, 0.85 to b.opacity, 1.0 to 0.0)
+    },
+    Anim("Evaporate", "Pro", SOFT_OUT) { b ->
+        run("opacity", 0.0 to b.opacity, 1.0 to 0.0) + run("scale", 0.0 to b.scale, 1.0 to b.scale * 1.15) + run("offsetY", 0.0 to b.y, 1.0 to b.y - 0.08)
+    },
+    Anim("Retreat", "Pro", EXPO_IN) { b ->
+        run("scale", 0.0 to b.scale, 1.0 to b.scale * 0.45) + run("opacity", 0.0 to b.opacity, 0.7 to b.opacity * 0.6, 1.0 to 0.0) + run("offsetY", 0.0 to b.y, 1.0 to b.y - 0.05)
+    },
+)
+
+/** Combos that run the clip's whole length. The ones that end where they began can loop under a title. */
+private val PRO_COMBO = listOf(
+    Anim("Bounce spin", "Pro") { b ->
+        run("rotation", 0.0 to b.rotation, 1.0 to b.rotation + 360) +
+            (0..8).map { i -> Triple("offsetY", i / 8.0, b.y - if (i % 2 == 1) 0.07 else 0.0) }
+    },
+    Anim("Dynamic swing", "Pro", SMOOTH) { b -> wave("rotation", 8, b.rotation, 10.0) + wave("offsetX", 8, b.x, -0.03) },
+    Anim("Cinematic drift", "Pro", SOFT_OUT) { b ->
+        run("scale", 0.0 to b.scale, 1.0 to b.scale * 1.14) + run("offsetX", 0.0 to b.x, 1.0 to b.x - 0.025) + run("offsetY", 0.0 to b.y, 1.0 to b.y + 0.015)
+    },
+    Anim("Elastic pop", "Pro", EXPO_OUT) { b ->
+        run("scale", 0.0 to b.scale, 0.15 to b.scale * 1.22, 0.35 to b.scale * 0.92, 0.55 to b.scale * 1.06, 0.75 to b.scale * 0.99, 1.0 to b.scale)
+    },
+    Anim("Pendulum", "Pro", SMOOTH) { b -> wave("rotation", 8, b.rotation, 16.0) + wave("offsetX", 8, b.x, -0.05) },
+    Anim("Liquid bounce", "Pro", SMOOTH) { b ->
+        run("scale", 0.0 to b.scale, 0.2 to b.scale * 1.12, 0.4 to b.scale * 0.94, 0.6 to b.scale * 1.06, 0.8 to b.scale * 0.98, 1.0 to b.scale) +
+            run("offsetY", 0.0 to b.y, 0.2 to b.y - 0.04, 0.4 to b.y + 0.02, 0.6 to b.y - 0.02, 0.8 to b.y + 0.008, 1.0 to b.y)
+    },
+    // a hit that dies away: noise made of sines that do not line up, shrinking to nothing at the end
+    Anim("Camera shake", "Pro", LINEAR) { b ->
+        (0..20).flatMap { i ->
+            val d = 1.0 - i / 20.0
+            val at = i / 20.0
+            listOf(
+                Triple("offsetX", at, b.x + 0.025 * d * kotlin.math.sin(i * 2.7)),
+                Triple("offsetY", at, b.y + 0.02 * d * kotlin.math.sin(i * 3.9 + 1)),
+                Triple("rotation", at, b.rotation + 1.5 * d * kotlin.math.sin(i * 2.1 + 2)),
+            )
+        }
+    },
+    Anim("Whip zoom", "Pro", EXPO_OUT) { b -> run("scale", 0.0 to b.scale, 0.18 to b.scale * 1.7, 0.5 to b.scale) },
+    Anim("Float sway", "Pro", SMOOTH) { b -> wave("offsetY", 8, b.y, 0.02) + wave("offsetX", 8, b.x, 0.015, phase = Math.PI / 2) + wave("rotation", 8, b.rotation, 1.5) },
+    Anim("Parallax", "Pro", SOFT_OUT) { b -> run("scale", 0.0 to b.scale * 1.08, 1.0 to b.scale * 1.08) + run("offsetX", 0.0 to b.x + 0.03, 1.0 to b.x - 0.03) },
+    // the picture turning about a point in depth, drawn as a loop in the plane with the size breathing against it
+    Anim("Orbit 3D", "Pro", SMOOTH) { b ->
+        wave("offsetX", 8, b.x, 0.035, phase = Math.PI / 2) + wave("offsetY", 8, b.y, 0.025) + wave("scale", 8, b.scale, b.scale * 0.05) + wave("rotation", 8, b.rotation, 4.0, phase = Math.PI / 2)
+    },
+    Anim("Glitch zoom", "Pro", LINEAR) { b ->
+        run("scale", 0.0 to b.scale, 0.2 to b.scale, 0.21 to b.scale * 1.12, 0.4 to b.scale * 1.12, 0.41 to b.scale * 0.97, 0.6 to b.scale * 0.97, 0.61 to b.scale * 1.06, 0.8 to b.scale * 1.06, 0.81 to b.scale, 1.0 to b.scale) +
+            run("offsetX", 0.0 to b.x, 0.2 to b.x, 0.21 to b.x + 0.02, 0.4 to b.x + 0.02, 0.41 to b.x - 0.02, 0.6 to b.x - 0.02, 0.61 to b.x + 0.01, 0.8 to b.x + 0.01, 0.81 to b.x, 1.0 to b.x)
+    },
+    // a beat: the picture swells and hops on every other eighth, as a title does to a song
+    Anim("Beat", "Pro", EXPO_OUT) { b ->
+        (0..8).map { i -> Triple("scale", i / 8.0, b.scale * if (i % 2 == 1) 1.18 else 1.0) } + (0..8).map { i -> Triple("offsetY", i / 8.0, b.y - if (i % 2 == 1) 0.03 else 0.0) }
+    },
+)
 
 private val IN = listOf(
     Anim("Fade in", "Basic") { b -> run("opacity", 0.0 to 0.0, 1.0 to b.opacity) },
@@ -115,7 +230,7 @@ private val IN = listOf(
         run("rotation", 0.0 to b.rotation - 10, 0.2 to b.rotation + 8, 0.4 to b.rotation - 6, 0.6 to b.rotation + 4, 0.8 to b.rotation - 2, 1.0 to b.rotation) +
             run("scale", 0.0 to b.scale * 0.8, 1.0 to b.scale)
     },
-)
+) + PRO_IN
 
 private fun inNamed(name: String) = IN.first { it.name == name }
 
@@ -150,7 +265,7 @@ private val OUT = listOf(
     backwards("Elastic out", inNamed("Elastic")),
     backwards("Pop down", inNamed("Pop up")),
     backwards("Wiggle out", inNamed("Wiggle in")),
-)
+) + PRO_OUT
 
 private val COMBO = listOf(
     Anim("Drift", "Basic") { b -> run("scale", 0.0 to b.scale, 1.0 to b.scale * 1.15) },
@@ -175,10 +290,10 @@ private val COMBO = listOf(
     Anim("Jump", "Motion") { b ->
         run("offsetY", 0.0 to b.y, 0.2 to b.y - 0.08, 0.4 to b.y, 0.5 to b.y, 0.7 to b.y - 0.08, 0.9 to b.y, 1.0 to b.y)
     },
-)
+) + PRO_COMBO
 
 /** A title's or sticker's loops: a motion that ends where it began, played round and round. */
-private val LOOP = COMBO.filter { it.name != "Drift" } + listOf(
+private val LOOP = COMBO.filter { it.name !in setOf("Drift", "Cinematic drift", "Parallax") } + listOf(
     Anim("Blink", "Basic") { b -> run("opacity", 0.0 to b.opacity, 0.5 to b.opacity * 0.2, 1.0 to b.opacity) },
     Anim("Breathe", "Basic") { b -> run("scale", 0.0 to b.scale, 0.5 to b.scale * 0.92, 1.0 to b.scale) + run("opacity", 0.0 to b.opacity, 0.5 to b.opacity * 0.7, 1.0 to b.opacity) },
 )
@@ -200,7 +315,7 @@ private fun loops(vm: EditorViewModel, clipId: String) = vm.rowOf(clipId)?.kind 
 private const val ANIMATIONS = "capcraftAnimations"
 
 /** A chosen animation: the preset's name and how long it runs. */
-private data class Chosen(val name: String, val seconds: Float)
+private data class Chosen(val name: String, val seconds: Float, val intensity: Float = 1f)
 
 /**
  * In, out and combo animations, made from the clip's own keys. An in and an out can be on a clip
@@ -291,7 +406,7 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
         runCatching { vm.session?.extra(ANIMATIONS)?.takeIf { it.isNotBlank() }?.let { JSONObject(it).optJSONObject(clip.id) } }.getOrNull()
     }
 
-    fun read(part: String) = stored?.optJSONObject(part)?.let { Chosen(it.optString("name"), it.optDouble("seconds", 0.5).toFloat()) }
+    fun read(part: String) = stored?.optJSONObject(part)?.let { Chosen(it.optString("name"), it.optDouble("seconds", 0.5).toFloat(), it.optDouble("intensity", 1.0).toFloat()) }
     var inAnim by remember(clip.id) { mutableStateOf(read("in")) }
     var outAnim by remember(clip.id) { mutableStateOf(read("out")) }
     var comboAnim by remember(clip.id) { mutableStateOf(read("combo")) }
@@ -309,12 +424,17 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
             batch.put(JSONObject().put("op", "clearClipKeys").put("clipId", clip.id).put("property", p))
         }
 
-        fun lay(anim: Anim, from: Double, span: Double) {
+        // [strength] scales how far each key goes from the clip's own value: less is subtler, more is bolder
+        fun lay(anim: Anim, from: Double, span: Double, strength: Float = 1f) {
             anim.keys(base).forEach { (property, at, value) ->
+                val rest = when (property) { "scale" -> base.scale; "offsetX" -> base.x; "offsetY" -> base.y; "rotation" -> base.rotation; else -> base.opacity }
+                var scaled = rest + (value - rest) * strength
+                if (property == "opacity") scaled = scaled.coerceIn(0.0, 1.0)
+                if (property == "scale") scaled = scaled.coerceAtLeast(0.0)
                 batch.put(
                     JSONObject().put("op", "setClipKey").put("clipId", clip.id).put("property", property)
-                        .put("at", (from + at * span).coerceIn(0.0, 1.0)).put("value", value)
-                        .put("ease", JSONArray(listOf(0.42, 0.0, 0.58, 1.0))),
+                        .put("at", (from + at * span).coerceIn(0.0, 1.0)).put("value", scaled)
+                        .put("ease", JSONArray(anim.ease)),
                 )
             }
         }
@@ -323,9 +443,9 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
         if (loop != null) {
             // round after round for the clip's length, each as long as the speed says
             val rounds = (maxSeconds / loopAnim!!.seconds.coerceAtLeast(0.1f)).roundToInt().coerceIn(1, 60)
-            for (i in 0 until rounds) lay(loop, i.toDouble() / rounds, 1.0 / rounds)
+            for (i in 0 until rounds) lay(loop, i.toDouble() / rounds, 1.0 / rounds, loopAnim!!.intensity)
         } else if (combo != null) {
-            lay(combo, 0.0, 1.0)
+            lay(combo, 0.0, 1.0, comboAnim!!.intensity)
         } else {
             var spanIn = inAnim?.let { it.seconds / maxSeconds }?.toDouble() ?: 0.0
             var spanOut = outAnim?.let { it.seconds / maxSeconds }?.toDouble() ?: 0.0
@@ -335,8 +455,8 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
                 spanIn *= k
                 spanOut *= k
             }
-            inAnim?.let { c -> (IN + WORD_INS).firstOrNull { it.name == c.name } }?.let { lay(it, 0.0, spanIn.coerceAtLeast(0.01)) }
-            outAnim?.let { c -> OUT.firstOrNull { it.name == c.name } }?.let { lay(it, 1.0 - spanOut, spanOut.coerceAtLeast(0.01)) }
+            inAnim?.let { c -> (IN + WORD_INS).firstOrNull { it.name == c.name } }?.let { lay(it, 0.0, spanIn.coerceAtLeast(0.01), inAnim!!.intensity) }
+            outAnim?.let { c -> OUT.firstOrNull { it.name == c.name } }?.let { lay(it, 1.0 - spanOut, spanOut.coerceAtLeast(0.01), outAnim!!.intensity) }
         }
 
         // word by word: the package on the title's chain, over the In's length
@@ -356,7 +476,7 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
 
         val all = runCatching { vm.session?.extra(ANIMATIONS)?.takeIf { it.isNotBlank() }?.let(::JSONObject) }.getOrNull() ?: JSONObject()
         val mine = JSONObject()
-        fun keep(part: String, c: Chosen?) = c?.let { mine.put(part, JSONObject().put("name", it.name).put("seconds", it.seconds.toDouble())) }
+        fun keep(part: String, c: Chosen?) = c?.let { mine.put(part, JSONObject().put("name", it.name).put("seconds", it.seconds.toDouble()).put("intensity", it.intensity.toDouble())) }
         keep("in", inAnim)
         keep("out", outAnim)
         keep("combo", comboAnim)
@@ -375,7 +495,7 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
             tab == 2 -> maxSeconds
             else -> min(0.5f, maxSeconds)
         }
-        val next = name?.let { Chosen(it, seconds) }
+        val next = name?.let { Chosen(it, seconds, current?.intensity ?: 1f) }
         when (tab) {
             0 -> { inAnim = next; if (next != null) { comboAnim = null; loopAnim = null } }
             1 -> { outAnim = next; if (next != null) { comboAnim = null; loopAnim = null } }
@@ -446,8 +566,7 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
             // a loop's pace is one round's length, from quick to slow
             val loopTab = tab == 2 && looping
             val range = if (loopTab) 0.2f..maxOf(0.3f, minOf(3f, maxSeconds)) else 0.1f..maxSeconds
-            ValueSlider(length.coerceIn(range), range, { "%.1fs".format(it) }, { length = it }, {
-                val next = current.copy(seconds = length)
+            fun keep(next: Chosen) {
                 when {
                     tab == 0 -> inAnim = next
                     tab == 1 -> outAnim = next
@@ -455,7 +574,11 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
                     else -> comboAnim = next
                 }
                 apply()
-            }, title = if (loopTab) "Speed" else "Duration")
+            }
+            ValueSlider(length.coerceIn(range), range, { "%.1fs".format(it) }, { length = it }, { keep(current.copy(seconds = length)) }, title = if (loopTab) "Speed" else "Duration")
+            // how far the motion goes: a hint of it, or all of it and more
+            var strength by remember(clip.id, tab, current.name) { mutableFloatStateOf(current.intensity.coerceIn(0.2f, 1.6f)) }
+            ValueSlider(strength, 0.2f..1.6f, { "${(it * 100).roundToInt()}%" }, { strength = it }, { keep(current.copy(intensity = strength)) }, title = "Intensity")
         }
     }
 }

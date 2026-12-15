@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.artcraftandroid.capcraft.core.Motion
+import io.github.artcraftandroid.capcraft.core.RowKind
 import io.github.artcraftandroid.capcraft.engine.Media
 import io.github.artcraftandroid.capcraft.engine.Threads
 import io.github.artcraftandroid.capcraft.engine.clock
@@ -295,9 +296,9 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
         LaunchedEffect(t.name, frameW, frameH) {
             android.util.Log.i("CapCraft", "preview: project ${t.width}x${t.height} drawn at ${frameW}x${frameH} (${android.os.Build.SUPPORTED_ABIS.joinToString()})")
         }
-        // a 32-bit phone plays a plain timeline with its own video player (see plainRun), and the engine rests while that
-        // picture is on screen
-        val run = if (vm.playing) remember(t) { plainRun(t) } else null
+        // a 32-bit phone shows a plain timeline with its own video player (see plainRun), paused and playing, and the
+        // engine rests while that picture is on screen
+        val run = remember(t) { plainRun(t) }
         var native by remember { mutableStateOf(false) }
         val image = rememberFrames(vm, frameW, frameH, onFailure = { failure = it }, onShown = { failure = null }, resting = { native })
         Box(
@@ -682,10 +683,46 @@ private suspend fun saveCover(vm: EditorViewModel) {
         runCatching {
             val w = 240
             val h = (w * t.height.toFloat() / t.width.toFloat()).roundToInt() / 2 * 2
-            val at = vm.coverAt.coerceIn(0, (t.durationUs - 1).coerceAtLeast(0))
-            val pic = s.frame(at, w.toUInt(), h.coerceAtLeast(2).toUInt(), Motion.STILL)
-            pic.intoBitmap(null)?.let { Media.saveCover(vm.path, it) }
+            val end = (t.durationUs - 1).coerceAtLeast(0)
+            val at = vm.coverAt.coerceIn(0, end)
+            // a first frame is often black (a screen recording, a fade-in): look further in for one with a picture
+            var first: android.graphics.Bitmap? = null
+            for (time in listOf(at, at + 600_000, at + 1_500_000, end / 4, end / 2).map { it.coerceIn(0, end) }.distinct()) {
+                val bitmap = s.frame(time, w.toUInt(), h.coerceAtLeast(2).toUInt(), Motion.STILL).intoBitmap(null) ?: continue
+                if (first == null) first = bitmap
+                if (!isFlat(bitmap)) {
+                    Media.saveCover(vm.path, bitmap)
+                    return@runCatching
+                }
+            }
+            // the engine drew nothing but one colour: the phone's own decoder, for the first video on the timeline
+            val clip = t.rows.firstOrNull { it.kind == RowKind.MAIN }?.clips?.firstOrNull { it.kind == "video" && it.path.isNotEmpty() }
+            val own = clip?.let { platformFrame(it.path, it.sourceStartUs + (at - it.startUs).coerceAtLeast(0), w, h) }
+            (own ?: first)?.let { Media.saveCover(vm.path, it) }
         }
+    }
+}
+
+/** Whether a picture is one colour, as a frame the decoder had not drawn yet, or a black first frame, is. */
+private fun isFlat(bitmap: android.graphics.Bitmap): Boolean {
+    val pixels = IntArray(64)
+    for (i in pixels.indices) pixels[i] = bitmap.getPixel((i % 8) * (bitmap.width - 1) / 7, (i / 8) * (bitmap.height - 1) / 7)
+    fun spread(shift: Int) = pixels.maxOf { (it shr shift) and 0xFF } - pixels.minOf { (it shr shift) and 0xFF }
+    return spread(16) < 12 && spread(8) < 12 && spread(0) < 12
+}
+
+/** A frame of the file from the phone's own decoder, at [us] (the sync frame near it, further in when that one is flat). */
+private fun platformFrame(path: String, us: Long, w: Int, h: Int): android.graphics.Bitmap? {
+    val retriever = android.media.MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(path)
+        listOf(us, us + 1_000_000, us + 3_000_000).firstNotNullOfOrNull { time ->
+            retriever.getScaledFrameAtTime(time, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, h)?.takeIf { !isFlat(it) }
+        } ?: retriever.getScaledFrameAtTime(us, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, h)
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
     }
 }
 

@@ -489,12 +489,47 @@ fn work(lane: &Lane) {
         // would never come down, `drain` would wait forever and the reserve
         // would stay spent for the life of the process. The guard counts
         // the job as finished whatever it did (audit 2026-09-23, #2).
+        // A proxy copy is hours of CPU on a slow phone: run it at the lowest nice, so the picture on
+        // screen and the sound keep the cores they need (a 32-bit phone took 95 s to write one copy
+        // and the app hung while it did).
+        let niceness = (priority == Priority::Proxy).then(yield_cpu);
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
             log::error!("a {priority:?} job panicked; the worker carries on");
+        }
+        if let Some(Some(before)) = niceness {
+            set_niceness(before);
         }
         drop(finished);
     }
 }
+
+/// Puts this thread at the lowest scheduling weight and returns what it was, to put back.
+/// Android only: elsewhere the threads are the host's to schedule.
+#[cfg(target_os = "android")]
+fn yield_cpu() -> Option<libc::c_int> {
+    // SAFETY: plain syscalls on this thread's own id.
+    unsafe {
+        let tid = libc::gettid() as libc::id_t;
+        let before = libc::getpriority(libc::PRIO_PROCESS, tid);
+        (libc::setpriority(libc::PRIO_PROCESS, tid, 19) == 0).then_some(before)
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn yield_cpu() -> Option<i32> {
+    None
+}
+
+#[cfg(target_os = "android")]
+fn set_niceness(value: libc::c_int) {
+    // SAFETY: as above.
+    unsafe {
+        libc::setpriority(libc::PRIO_PROCESS, libc::gettid() as libc::id_t, value);
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn set_niceness(_: i32) {}
 
 /// A running job's place in the counters, given back when dropped, so it
 /// is given back on a panic too.
