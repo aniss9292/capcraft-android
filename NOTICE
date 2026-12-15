@@ -36,3 +36,4 @@ Built during the build, never in this repository:
 Downloaded at runtime, only when the user asks, never in this repository or the app: speech
 recognition, voice, background removal and picture enhancement models, each under the licence
 listed in THIRD_PARTY_NOTICES.md.
+
