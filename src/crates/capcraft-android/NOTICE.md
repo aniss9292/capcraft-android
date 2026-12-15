@@ -14,6 +14,7 @@ CapCraft is not affiliated with, endorsed by or connected to ByteDance or CapCut
 |---|---|---|
 | Lucide icons (Lucide Contributors, portions Cole Bemis / Feather) | ISC (`LICENSE-lucide.txt`) | the app's icons, as vector paths |
 | Material Symbols (Google) | Apache-2.0 (`LICENSE-material-symbols.txt`) | some of the app's icons, as vector paths |
+| Google Sans Flex (Google) | SIL Open Font License 1.1 (https://openfontlicense.org) | the type of the Material 3 Expressive look |
 | Material icons' camera glyph (Google) | Apache-2.0 (`LICENSE-material-symbols.txt`) | the launcher icon, redrawn with its body hollow |
 | Kotlin standard library and coroutines (JetBrains) | Apache-2.0 | the app's code |
 | AndroidX, Jetpack Compose, Material 3 (Google) | Apache-2.0 | the app's interface |

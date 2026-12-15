@@ -392,9 +392,19 @@ private fun rememberFrames(
             val den = (vm.timeline?.fpsDen ?: 1L).coerceAtLeast(1L)
             fun frameAt(us: Long) = us * num / (den * 1_000_000L)
             fun timeOf(frame: Long) = (4 * frame + 1) * den * 1_000_000L / (4 * num)
+            // A picture that takes the phone longer to draw than a frame lasts is what makes the playing choppy, and
+            // what it costs follows its pixels: so while it plays it is drawn smaller (a 32-bit phone from the start,
+            // its light copies of the videos holding no more than that), and smaller again for as long as the
+            // engine cannot keep up, down to two fifths. Paused, it is drawn whole.
+            var scale = if (android.os.Process.is64Bit()) 1f else 0.67f
+            fun sized(side: Int) = ((side * scale).roundToInt() / 2 * 2).coerceAtLeast(2)
+            val interval = (1000f * den / num).coerceAtLeast(33f)
+            var makeMs = 0f
+            var made = 0
             suspend fun make(frame: Long): Bitmap? {
+                val began = System.nanoTime()
                 val pic = withContext(Threads.preview) {
-                    runCatching { s.frame(timeOf(frame), width.toUInt(), height.toUInt(), Motion.PLAYING) }
+                    runCatching { s.frame(timeOf(frame), sized(width).toUInt(), sized(height).toUInt(), Motion.PLAYING) }
                         .onFailure {
                             android.util.Log.w("CapCraft", "the preview frame $frame failed", it)
                             onFailure(it.message ?: it.toString())
@@ -404,6 +414,12 @@ private fun rememberFrames(
                 val b = pic.intoBitmap(buffers.take()) ?: return null
                 buffers.put(b)
                 onShown()
+                val ms = (System.nanoTime() - began) / 1e6f
+                makeMs = if (made == 0) ms else makeMs * 0.8f + ms * 0.2f
+                if (++made >= 8 && makeMs > interval * 1.1f && scale > 0.4f) {
+                    scale = (scale * 0.8f).coerceAtLeast(0.4f)
+                    made = 0
+                }
                 return b
             }
             var shown = -1L
@@ -427,14 +443,16 @@ private fun rememberFrames(
                     frames++
                     val now = System.nanoTime()
                     if (now - since >= 2_000_000_000L) {
-                        android.util.Log.d("CapCraft", "preview %.1f fps at %dx%d, %d frames skipped".format(frames * 1e9 / (now - since), width, height, skipped))
+                        android.util.Log.d("CapCraft", "preview %.1f fps at %dx%d, %d frames skipped".format(frames * 1e9 / (now - since), sized(width), sized(height), skipped))
                         frames = 0
                         skipped = 0
                         since = now
                     }
                     // ahead only while the engine keeps up: one that has already fallen behind would draw
                     // the next picture for nothing, and halve what it shows
-                    if (frameAt(vm.playhead) <= frame) {
+                    // (and only while a picture takes well under a frame: otherwise the one drawn ahead is already
+                    // late when it is done, and every picture shown costs two)
+                    if (frameAt(vm.playhead) <= frame && makeMs < interval * 0.6f) {
                         readyFrame = frame + 1
                         ready = make(readyFrame) ?: break
                     }

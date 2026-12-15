@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.home
 
+import androidx.compose.material3.ColorScheme
+import io.github.artcraftandroid.capcraft.ui.typeface
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
@@ -210,13 +212,44 @@ private val ExpressiveDark = HomeColors(
 private val Home: HomeColors
     @Composable @ReadOnlyComposable get() {
         val dark = isSystemInDarkTheme()
-        return if (Design.expressive) { if (dark) ExpressiveDark else ExpressiveLight } else if (dark) DarkHome else LightHome
+        val lent = if (dark) Design.dark else Design.light
+        return when {
+            !Design.expressive -> if (dark) DarkHome else LightHome
+            lent != null -> lentHome(lent, dark)
+            else -> if (dark) ExpressiveDark else ExpressiveLight
+        }
     }
+
+/** The home screen in the phone's own colours; kept while the colours are the same ones. */
+private var lentKept: Triple<ColorScheme, Boolean, HomeColors>? = null
+
+private fun lentHome(s: ColorScheme, dark: Boolean): HomeColors {
+    lentKept?.let { if (it.first === s && it.second == dark) return it.third }
+    val home = HomeColors(
+        dark = dark,
+        Background = s.surface,
+        Ink = s.onSurface,
+        OnInk = s.surface,
+        Muted = s.onSurfaceVariant,
+        Hairline = s.outlineVariant,
+        Tile = s.surfaceContainer,
+        Card = s.surfaceContainerHigh.copy(alpha = 0.92f),
+        Sheet = s.surfaceContainerLow,
+        Field = s.surfaceContainerHighest,
+        Grabber = s.outline,
+        Ring = s.outline,
+        More = s.primaryContainer,
+        Wash = listOf(s.primaryContainer, s.surface),
+        Round = s.secondaryContainer,
+    )
+    lentKept = Triple(s, dark, home)
+    return home
+}
 
 @Composable
 @ReadOnlyComposable
 private fun ink(size: Float, weight: FontWeight = FontWeight.Normal, color: Color = Home.Ink) =
-    TextStyle(color = color, fontSize = size.sp, fontWeight = weight)
+    TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = typeface(size, weight))
 
 /** A new project's title: the date and a count for the day, as phone editors name new drafts ("1016-02"). */
 private fun newProjectName(existing: List<ProjectSummary>): String {
@@ -1175,6 +1208,21 @@ private fun DesignRow() {
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = Design.expressive, onCheckedChange = null)
+    }
+    // the phone's own colours, on the Androids that have them to lend
+    if (Design.expressive && Design.canBeDynamic) {
+        Row(
+            settingCard().toggleable(Design.dynamic, role = Role.Switch) { Design.chooseDynamic(context, it) }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Dynamic colours", style = ink(16f))
+                Text("Take the colours from your wallpaper", style = ink(13f, color = Home.Muted))
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = Design.dynamic, onCheckedChange = null)
+        }
     }
     if (!Design.expressive) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
 }

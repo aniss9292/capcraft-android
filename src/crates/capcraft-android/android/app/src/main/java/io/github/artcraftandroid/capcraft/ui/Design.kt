@@ -1,6 +1,10 @@
 package io.github.artcraftandroid.capcraft.ui
 
 import android.content.Context
+import android.os.Build
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -25,17 +29,47 @@ import androidx.compose.ui.unit.min
 object Design {
     private const val FILE = "design"
     private const val KEY = "expressive"
+    private const val DYNAMIC = "dynamic"
 
     var expressive by mutableStateOf(false)
         private set
 
+    /** The expressive look in the phone's own colours (Android 12 and later) rather than the app's cyan. */
+    var dynamic by mutableStateOf(true)
+        private set
+
+    /** The phone's colours, in the dark editor's tones and in the home screen's either: null when not worn. */
+    var dark by mutableStateOf<ColorScheme?>(null)
+        private set
+    var light by mutableStateOf<ColorScheme?>(null)
+        private set
+
+    /** Whether this Android has colours of its own to lend. */
+    val canBeDynamic get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
     fun load(context: Context) {
-        expressive = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY, false)
+        val saved = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        expressive = saved.getBoolean(KEY, false)
+        dynamic = saved.getBoolean(DYNAMIC, true)
+        lend(context)
     }
 
     fun choose(context: Context, on: Boolean) {
         expressive = on
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+        lend(context)
+    }
+
+    fun chooseDynamic(context: Context, on: Boolean) {
+        dynamic = on
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(DYNAMIC, on).apply()
+        lend(context)
+    }
+
+    private fun lend(context: Context) {
+        val worn = expressive && dynamic && canBeDynamic
+        dark = if (worn) dynamicDarkColorScheme(context) else null
+        light = if (worn) dynamicLightColorScheme(context) else null
     }
 }
 
