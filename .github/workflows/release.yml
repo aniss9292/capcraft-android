@@ -234,7 +234,13 @@ jobs:
           cd src
           eval "$(scripts/mobile-env.sh ${{ matrix.target }})"
           cd crates/capcraft-android/android
-          ./gradlew assembleRelease "-Pcapcraft.abis=${{ matrix.abi }}" "-Pcapcraft.version=$VERSION" --no-daemon
+          # a download that fails in the first seconds (a plugin "not found") is the network's, not the code's: go again
+          for attempt in 1 2 3; do
+            ./gradlew assembleRelease "-Pcapcraft.abis=${{ matrix.abi }}" "-Pcapcraft.version=$VERSION" --no-daemon && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::gradle failed (attempt $attempt of 3); trying again in 30 s"
+            sleep 30
+          done
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp app/build/outputs/apk/release/app-release.apk \
             "$GITHUB_WORKSPACE/dist/capcraft-android-$VERSION-${{ matrix.abi }}.apk"

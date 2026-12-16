@@ -91,7 +91,6 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
     val app = LocalContext.current.applicationContext as Application
     val vm: EditorViewModel = viewModel(key = path, factory = EditorViewModel.Factory(app, path))
     val scope = rememberCoroutineScope()
-    var exporting by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.open(incoming, then) }
     // the picker marks what this project holds already
     androidx.compose.runtime.DisposableEffect(path) {
@@ -131,12 +130,12 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
 
     fun export() {
         vm.stop()
-        if ((vm.timeline?.durationUs ?: 0L) <= 0L) vm.message = "Add media first" else exporting = true
+        if ((vm.timeline?.durationUs ?: 0L) <= 0L) vm.message = "Add media first" else vm.exporting = true
     }
 
     BackHandler {
         when {
-            exporting -> exporting = false
+            vm.exporting -> vm.exporting = false
             vm.editingCover -> vm.editingCover = false
             vm.fullscreen -> vm.fullscreen = false
             vm.panel != null -> vm.panel = null
@@ -194,8 +193,8 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
         if (vm.exportSheet) ExportSheet(vm, onExport = ::export)
         if (vm.editingCover) CoverEditor(vm, onClose = { vm.editingCover = false })
         vm.busy?.let { Busy(it) }
-        if (exporting) {
-            ExportScreen(vm, onClose = { exporting = false }, onHome = { exporting = false; leave() })
+        if (vm.exporting) {
+            ExportScreen(vm, onClose = { vm.exporting = false }, onHome = { vm.exporting = false; leave() })
         }
         Toast(vm.message, bottom = with(density) { belowPreview.toDp() } + 28.dp) { vm.message = null }
     }
@@ -298,7 +297,8 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
         }
         // a 32-bit phone shows a plain timeline with its own video player (see plainRun), paused and playing, and the
         // engine rests while that picture is on screen
-        val run = remember(t) { plainRun(t) }
+        // not while exporting: the player holds a decoder, and a phone's encoder may need the chip's last one
+        val run = if (vm.exporting) null else remember(t) { plainRun(t) }
         var native by remember { mutableStateOf(false) }
         val image = rememberFrames(vm, frameW, frameH, onFailure = { failure = it }, onShown = { failure = null }, resting = { native })
         Box(

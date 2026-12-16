@@ -62,6 +62,23 @@ import io.github.artcraftandroid.capcraft.engine.ExportService
 import io.github.artcraftandroid.capcraft.engine.Threads
 import io.github.artcraftandroid.capcraft.engine.intoBitmap
 import io.github.artcraftandroid.capcraft.engine.userMessage
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import io.github.artcraftandroid.capcraft.ui.Design
+import io.github.artcraftandroid.capcraft.ui.LoadingIndicator
+import io.github.artcraftandroid.capcraft.ui.Progress
+import io.github.artcraftandroid.capcraft.ui.bounce
 import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
@@ -202,6 +219,22 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
             Color(android.graphics.Color.red(one) / 255f * 0.45f, android.graphics.Color.green(one) / 255f * 0.45f, android.graphics.Color.blue(one) / 255f * 0.45f)
         } ?: shade(0xFF1A1A1A)
     }
+    if (Design.expressive) {
+        ExpressiveExport(
+            vm, stage, cover, progress,
+            onBack = {
+                if (stage is Stage.Running) runCatching { cancelExport() }
+                onClose()
+            },
+            onHome = onHome,
+            onRetry = {
+                progress = 0f
+                stage = Stage.Running(0f)
+                attempt++
+            },
+        )
+        return
+    }
     Column(
         Modifier.fillMaxSize()
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tone, Color(0xFF0D0D0D))))
@@ -306,6 +339,163 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { Text("New project", style = Type.BodyStrong) }
         }
+    }
+}
+
+/** What to tell a person whose export failed: what to try, not what the encoder said (that stays under it, small). */
+private fun advice(message: String): String = when {
+    "took no frame" in message || "held its last frames" in message ->
+        "Your phone's video encoder stopped answering. Try again, or choose a lower resolution or frame rate in the export settings."
+    "space" in message.lowercase() -> "There may not be enough free space on your phone. Free some up and try again."
+    else -> "Something went wrong while saving. Try again; if it keeps happening, choose a lower resolution in the export settings."
+}
+
+/**
+ * The expressive export page: the cover in a soft card, the share done as a big number over a pill that fills,
+ * then (when it is done) a check that pops in with the two things to do next as wide pills.
+ */
+@Composable
+private fun ExpressiveExport(
+    vm: EditorViewModel,
+    stage: Stage,
+    cover: Bitmap?,
+    progress: Float,
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val context = LocalContext.current
+    val t = vm.timeline
+    val aspect = if (t != null && t.height > 0u) t.width.toFloat() / t.height.toFloat() else 9f / 16f
+    Column(
+        Modifier.fillMaxSize().background(Palette.EditorTop).statusBarsPadding().navigationBarsPadding().clickable(enabled = false) {},
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val press = remember { MutableInteractionSource() }
+            Box(
+                Modifier.size(48.dp).bounce(press).clip(CircleShape).background(Palette.Chip)
+                    .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) { Glyph(if (stage is Stage.Done) LucideIcons.ChevronLeft else LucideIcons.X, Palette.Text, size = 24.dp, description = if (stage is Stage.Done) "Back" else "Close") }
+            Spacer(Modifier.width(16.dp))
+            Text(
+                when (stage) {
+                    is Stage.Running -> if (vm.exportPhoto) "Saving your photo" else "Exporting"
+                    is Stage.Done -> "Ready"
+                    is Stage.Failed -> "Export failed"
+                },
+                style = Type.Title.copy(fontSize = 24.sp),
+                modifier = Modifier.weight(1f),
+            )
+            if (stage is Stage.Done) {
+                Text(
+                    "Done",
+                    style = Type.BodyStrong,
+                    modifier = Modifier.clip(CircleShape).background(Palette.Chip).clickable(onClick = onHome).padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.height(280.dp).aspectRatio(aspect.coerceIn(0.4f, 2.2f)).clip(RoundedCornerShape(32.dp)).background(Palette.Card),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (stage is Stage.Done && stage.uri != null && !vm.exportGif && !vm.exportPhoto) {
+                    // the finished video, playing quietly in place of the cover
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ctx ->
+                            android.widget.VideoView(ctx).apply {
+                                setOnPreparedListener { mp ->
+                                    mp.isLooping = true
+                                    mp.setVolume(0f, 0f)
+                                    start()
+                                }
+                                setVideoURI(stage.uri)
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (cover != null) {
+                    Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+            when (stage) {
+                is Stage.Running -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LoadingIndicator()
+                        Spacer(Modifier.width(16.dp))
+                        Text("${(progress * 100).roundToInt()}%", style = Type.Title.copy(fontSize = 48.sp, fontWeight = FontWeight.Bold))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Putting your video together", style = Type.Body.copy(color = Palette.TextSecondary))
+                    Spacer(Modifier.height(20.dp))
+                    Progress(progress, Modifier.fillMaxWidth(), track = Palette.Card)
+                    Spacer(Modifier.height(28.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Palette.Card).padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Glyph(LucideIcons.Lightbulb, Palette.Accent, size = 22.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text("You can leave CapCraft while the video saves. We'll tell you when it's ready.", style = Type.Body.copy(color = Palette.TextSecondary))
+                    }
+                }
+                is Stage.Done -> {
+                    val pop = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
+                    Box(
+                        Modifier.size(76.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Palette.Container),
+                        contentAlignment = Alignment.Center,
+                    ) { Glyph(LucideIcons.Check, Palette.OnContainer, size = 38.dp) }
+                    Spacer(Modifier.height(16.dp))
+                    Text(if (vm.exportGif || vm.exportPhoto) "Saved to Pictures" else "Saved to your device", style = Type.Title.copy(fontSize = 22.sp))
+                    Spacer(Modifier.height(24.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WidePill("Share", LucideIcons.Share2, filled = true, modifier = Modifier.weight(1f)) { stage.uri?.let { share(context, it) } }
+                        WidePill("Open", LucideIcons.ExternalLink, filled = false, modifier = Modifier.weight(1f)) {
+                            stage.uri?.let { open(context, it, vm.exportGif, vm.exportPhoto) }
+                        }
+                    }
+                }
+                is Stage.Failed -> {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.Card).padding(24.dp)) {
+                        Text("Couldn't finish the export", style = Type.Title.copy(fontSize = 22.sp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(advice(stage.message), style = Type.Body.copy(color = Palette.TextSecondary))
+                        Spacer(Modifier.height(12.dp))
+                        Text(stage.message, style = Type.Tiny.copy(color = Palette.TextTertiary))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    WidePill("Try again", LucideIcons.RotateCw, filled = true, modifier = Modifier.fillMaxWidth(), onClick = onRetry)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        if (stage is Stage.Done) {
+            WidePill("New project", LucideIcons.Plus, filled = false, modifier = Modifier.padding(16.dp).fillMaxWidth(), onClick = onHome)
+        }
+    }
+}
+
+/** A wide pill button: filled in the accent, or tonal. */
+@Composable
+private fun WidePill(label: String, icon: ImageVector, filled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val ink = if (filled) Palette.AccentInk else Palette.Text
+    Row(
+        modifier.height(56.dp).bounce(press).clip(CircleShape).background(if (filled) Palette.Accent else Palette.Chip)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Glyph(icon, ink, size = 22.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = Type.BodyStrong.copy(color = ink, fontSize = 16.sp))
     }
 }
 

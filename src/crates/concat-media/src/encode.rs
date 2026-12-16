@@ -1691,6 +1691,7 @@ impl Encoder {
     /// [`ENCODER_PATIENCE`] is stuck, and says so as [`Error::Stalled`]:
     /// an export whose hardware it was goes again on the CPU.
     fn send(&mut self, frame: Option<&Video>) -> Result<()> {
+        let patience = self.patience();
         let sent = patiently(
             self,
             |this| match frame {
@@ -1699,7 +1700,7 @@ impl Encoder {
             },
             ffi::is_again,
             Self::drain,
-            ENCODER_PATIENCE,
+            patience,
         )?;
         sent.map_err(|refused| match refused {
             Refused::Error(error) => ffi::fail("encode", &self.path, error),
@@ -1710,9 +1711,19 @@ impl Encoder {
                 } else {
                     "end of the stream"
                 },
-                ENCODER_PATIENCE.as_secs()
+                patience.as_secs()
             )),
         })
+    }
+
+    /// How long this encoder may keep saying "try again": the CPU's encoder on a slow phone takes many seconds a
+    /// frame (a 32-bit chip at 1080p), which is slow, not stuck.
+    fn patience(&self) -> std::time::Duration {
+        if self.hardware {
+            ENCODER_PATIENCE
+        } else {
+            SOFTWARE_ENCODER_PATIENCE
+        }
     }
 
     /// The failure of an encoder that stopped, saying `detail` and whether
@@ -1735,13 +1746,11 @@ impl Encoder {
     /// that hands back nothing for [`ENCODER_PATIENCE`] is stuck, and the
     /// export fails saying so rather than writing a file short of its end.
     fn flush(&mut self) -> Result<()> {
-        if until_ended(self, Self::read_out, ENCODER_PATIENCE)? {
+        let patience = self.patience();
+        if until_ended(self, Self::read_out, patience)? {
             return Ok(());
         }
-        Err(self.stalled(format!(
-            "the encoder held its last frames for {} seconds",
-            ENCODER_PATIENCE.as_secs()
-        )))
+        Err(self.stalled(format!("the encoder held its last frames for {} seconds", patience.as_secs())))
     }
 
     /// Writes every packet the encoder has ready.
@@ -1786,6 +1795,8 @@ impl Encoder {
 /// stuck. A phone's MediaCodec encoder frees an input buffer within a few
 /// milliseconds of its output being read; ten seconds is a stall.
 const ENCODER_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
+/// The same for an encoder on the CPU, which can be a slow phone's whole frame budget.
+const SOFTWARE_ENCODER_PATIENCE: std::time::Duration = std::time::Duration::from_secs(90);
 /// The pause between two asks, so a busy hardware encoder is waited for
 /// rather than spun on.
 const ENCODER_WAIT: std::time::Duration = std::time::Duration::from_millis(2);

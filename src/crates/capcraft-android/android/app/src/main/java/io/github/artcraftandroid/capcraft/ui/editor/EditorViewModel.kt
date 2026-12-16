@@ -590,6 +590,8 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
     var exportMbps: Int? by mutableStateOf(null)
     /** The export settings sheet is down. */
     var exportSheet by mutableStateOf(false)
+    /** The export page is up: nothing else may hold a video decoder or encoder (a phone has few of them). */
+    var exporting by mutableStateOf(false)
     /** The export makes a GIF rather than a video. */
     var exportGif by mutableStateOf(false)
     /** The export a still of the frame under the playhead, as a picture, rather than a video or GIF. */
