@@ -403,10 +403,15 @@ private fun rememberFrames(
             // A picture that takes the phone longer to draw than a frame lasts is what makes the playing choppy, and
             // what it costs follows its pixels: so while it plays it is drawn smaller (a 32-bit phone from the start,
             // its light copies of the videos holding no more than that), and smaller again for as long as the
-            // engine cannot keep up, down to two fifths. Paused, it is drawn whole.
-            var scale = if (android.os.Process.is64Bit()) 1f else 0.67f
+            // engine cannot keep up, but never below the floor: a slow phone chasing a frame's 33 ms shrank the picture to
+            // two fifths and left it blurry for good. It is the picture's clarity that is kept, and the
+            // frames a slow phone cannot make are skipped. Paused, it is drawn whole.
+            val floor = if (android.os.Process.is64Bit()) 0.5f else 0.6f
+            var scale = if (android.os.Process.is64Bit()) 1f else 0.85f
             fun sized(side: Int) = ((side * scale).roundToInt() / 2 * 2).coerceAtLeast(2)
             val interval = (1000f * den / num).coerceAtLeast(33f)
+            // what the picture is shrunk for: about twelve a second, which a slow phone can hold, not the clip's rate
+            val target = maxOf(interval, 70f)
             var makeMs = 0f
             var made = 0
             suspend fun make(frame: Long): Bitmap? {
@@ -424,8 +429,8 @@ private fun rememberFrames(
                 onShown()
                 val ms = (System.nanoTime() - began) / 1e6f
                 makeMs = if (made == 0) ms else makeMs * 0.8f + ms * 0.2f
-                if (++made >= 8 && makeMs > interval * 1.1f && scale > 0.4f) {
-                    scale = (scale * 0.8f).coerceAtLeast(0.4f)
+                if (++made >= 8 && makeMs > target * 1.1f && scale > floor) {
+                    scale = (scale * 0.8f).coerceAtLeast(floor)
                     made = 0
                 }
                 return b

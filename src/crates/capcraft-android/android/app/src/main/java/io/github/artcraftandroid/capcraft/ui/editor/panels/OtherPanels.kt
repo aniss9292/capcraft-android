@@ -59,6 +59,7 @@ import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
 import io.github.artcraftandroid.capcraft.ui.Type
 import io.github.artcraftandroid.capcraft.ui.editor.EditorViewModel
+import io.github.artcraftandroid.capcraft.ui.editor.Thumbs
 import java.io.File
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -523,9 +524,14 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
         // the clip's own panel sorts them into kinds; a title's tab shows them all, as the reference's
         if (query.isBlank() && !kept && fixedTab != null) Tabs(categories, category) { category = it }
         // a still of the clip for the tiles, copied once: the preview's own buffer is drawn over
-        val picture = remember(clip.id) {
+        // a photo or video shows its own picture, not the whole preview (the background and every overlay with it);
+        // the preview's frame stands in only until that arrives, or for a clip with no file of its own
+        @Suppress("UNUSED_VARIABLE") val stills = Thumbs.version.intValue
+        val own = if (clip.kind == "video" || clip.kind == "image") cutFrame(clip, end = false) else null
+        val picture = remember(clip.id, own) {
             if (clip.kind == "text") SAMPLE_WORDS
-            else runCatching { vm.lastFrame?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)?.asImageBitmap() }.getOrNull()
+            else own?.asImageBitmap()
+                ?: runCatching { vm.lastFrame?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)?.asImageBitmap() }.getOrNull()
         }
         // searched across the shelf, or the kept ones of it, or a category of it
         fun keyOf(a: Anim) = "$tab:${a.name}"

@@ -1540,6 +1540,10 @@ private const val SOURCE_URL = "https://github.com/artcraft-android/capcraft-and
 private fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val version = remember { appVersion(context) }
+    if (Design.expressive) {
+        ExpressiveAbout(version, onBack)
+        return
+    }
     Page("About CapCraft", onBack) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
@@ -1577,6 +1581,129 @@ private fun AboutScreen(onBack: () -> Unit) {
                 }.padding(8.dp),
             )
         }
+    }
+}
+
+/** A section that arrives a beat after the one before it: it fades in and rises, so the page builds up. */
+@Composable
+private fun Arrives(index: Int, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(index * 80L)
+        shown = true
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        shown,
+        enter = androidx.compose.animation.fadeIn(tween(320)) + androidx.compose.animation.slideInVertically(tween(420, easing = io.github.artcraftandroid.capcraft.ui.Settle)) { it / 5 },
+    ) { content() }
+}
+
+/**
+ * The expressive About page: the icon, which spins on a tap, the name and version, the two things to do (share a
+ * log, read the source) as one connected card, and what the app is. Each part arrives a beat after the last.
+ */
+@Composable
+private fun ExpressiveAbout(version: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val spin = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().background(Home.Background).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val press = remember { MutableInteractionSource() }
+            Box(
+                Modifier.size(48.dp).bounce(press).clip(CircleShape).background(Home.Round)
+                    .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) { Glyph(LucideIcons.ChevronLeft, Home.Ink, size = 24.dp, description = "Back") }
+            Spacer(Modifier.width(16.dp))
+            Text("About", style = ink(24f, FontWeight.Bold))
+        }
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(24.dp))
+            Arrives(0) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val press = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier.size(112.dp).bounce(press).graphicsLayer { rotationZ = spin.value }.clip(RoundedCornerShape(34.dp)).background(Color.Black)
+                            .clickable(interactionSource = press, indication = null) {
+                                // a turn that overshoots and settles
+                                scope.launch {
+                                    spin.snapTo(0f)
+                                    spin.animateTo(360f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 90f))
+                                    spin.snapTo(0f)
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(io.github.artcraftandroid.capcraft.R.drawable.ic_launcher_foreground),
+                            contentDescription = "CapCraft",
+                            modifier = Modifier.requiredSize(176.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text("CapCraft", style = ink(34f, FontWeight.Bold))
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Version $version",
+                        style = ink(13f, FontWeight.Medium),
+                        modifier = Modifier.clip(CircleShape).background(Home.Round).padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            Arrives(1) {
+                Column(Modifier.fillMaxWidth()) {
+                    AboutRow(LucideIcons.Share2, "Share diagnostics", "Send the engine's log, to help fix a problem", Slot.First) {
+                        runCatching { shareDiagnostics(context) }
+                    }
+                    AboutRow(LucideIcons.ExternalLink, "Source code", SOURCE_URL.removePrefix("https://"), Slot.Last) {
+                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL))) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Arrives(2) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Home.Tile).padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RowIcon(LucideIcons.Heart)
+                        Text("Free, and yours", style = ink(16f, FontWeight.SemiBold))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "A free video editor that keeps your work on your phone. Built on Concat's engine; free software under the GNU Affero General Public License, version 3 or later.",
+                        style = ink(14f, color = Home.Muted),
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Arrives(3) {
+                Text(
+                    "Not affiliated with or endorsed by ByteDance or CapCut.",
+                    style = ink(12f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+/** A row of the About page's connected card: a round icon, a title, a line under it, and a press that springs. */
+@Composable
+private fun AboutRow(icon: ImageVector, title: String, subtitle: String, slot: Slot, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    Row(
+        settingCard(slot).bounce(press).clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RowIcon(icon)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ink(16f, FontWeight.Medium))
+            Text(subtitle, style = ink(13f, color = Home.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Glyph(LucideIcons.ChevronRight, Home.Muted, size = 20.dp)
     }
 }
 

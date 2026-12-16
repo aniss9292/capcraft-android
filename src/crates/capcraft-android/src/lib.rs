@@ -254,12 +254,30 @@ pub fn diagnostics() -> String {
 }
 
 /// Where an export named `name` is written before the app publishes it:
-/// the cache's `exports` folder, made if missing.
+/// an `exports` folder beside the projects, made if missing.
+///
+/// Not the cache: a phone clears an app's cache when it is short of space or
+/// on a timer (a Go-edition one does, hard), and an export that takes minutes
+/// found its half-written file gone at the end, "no such file or directory",
+/// when its trailer was written. What a failed or abandoned export leaves here
+/// is swept after two days, so the folder does not grow.
 #[uniffi::export]
 pub fn export_path(name: String) -> Result<String, MobileError> {
-    let folder = context()?.cache.join("exports");
+    let folder = context()?.projects.with_file_name("exports");
     std::fs::create_dir_all(&folder)
         .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
+    let stale = std::time::Duration::from_secs(2 * 24 * 60 * 60);
+    for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|at| at.elapsed().ok())
+            .is_some_and(|age| age > stale);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
     Ok(folder.join(name).to_string_lossy().into_owned())
 }
 

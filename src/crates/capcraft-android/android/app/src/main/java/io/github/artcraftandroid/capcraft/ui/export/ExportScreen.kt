@@ -347,6 +347,7 @@ private fun advice(message: String): String = when {
     "took no frame" in message || "held its last frames" in message ->
         "Your phone's video encoder stopped answering. Try again, or choose a lower resolution or frame rate in the export settings."
     "space" in message.lowercase() -> "There may not be enough free space on your phone. Free some up and try again."
+    "No such file" in message -> "Your phone cleared the video it was saving. Try again and keep CapCraft open until it finishes."
     else -> "Something went wrong while saving. Try again; if it keeps happening, choose a lower resolution in the export settings."
 }
 

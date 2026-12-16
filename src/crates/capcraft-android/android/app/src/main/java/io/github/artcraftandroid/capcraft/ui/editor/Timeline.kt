@@ -904,6 +904,7 @@ private fun DrawScope.drawCropped(b: Bitmap, r: Rect) {
         srcSize = IntSize(sw.roundToInt().coerceIn(1, b.width), sh.roundToInt().coerceIn(1, b.height)),
         dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()),
         dstSize = IntSize(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)),
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
     )
 }
 
@@ -1072,7 +1073,7 @@ private fun DrawScope.drawFrames(clip: ClipView, r: Rect, layout: Layout) {
     val tile = r.height
     if (r.width <= 0f) return
     if (clip.kind == "image") {
-        val pic = Thumbs.still(clip.path, 0, (tile * 1.2f).roundToInt()) ?: return
+        val pic = Thumbs.still(clip.path, 0, (tile * 2f).roundToInt()) ?: return
         var x = r.left
         while (x < r.right) {
             if (x + tile > 0 && x < layout.width) drawCropped(pic, Rect(x, r.top, x + tile, r.bottom))
@@ -1083,7 +1084,9 @@ private fun DrawScope.drawFrames(clip: ClipView, r: Rect, layout: Layout) {
     val needed = ceil(r.width / tile).toInt().coerceAtLeast(1)
     val from = clip.sourceStartUs
     val span = (clip.durationUs * clip.speed).toLong()
-    val height = tile.roundToInt().coerceIn(16, 240)
+    // drawn from pictures half as big again as their tiles and smoothed down, not stretched one to one: sharper on a
+    // phone's small screen, where one blurred pixel shows
+    val height = (tile * 1.5f).roundToInt().coerceIn(16, 240)
     // quantised so zooming does not ask for a new strip every frame. Past one strip's worth, the clip is cut in
     // pages of STRIP_PAGE pictures and only the pages on screen are made: zooming in shows new moments
     val total = when {
@@ -1125,6 +1128,7 @@ private fun DrawScope.drawFrames(clip: ClipView, r: Rect, layout: Layout) {
             srcSize = IntSize(side.roundToInt().coerceAtLeast(1), side.roundToInt().coerceAtLeast(1)),
             dstOffset = IntOffset(x.roundToInt(), r.top.roundToInt()),
             dstSize = IntSize(tile.roundToInt(), r.height.roundToInt()),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
         )
     }
 }

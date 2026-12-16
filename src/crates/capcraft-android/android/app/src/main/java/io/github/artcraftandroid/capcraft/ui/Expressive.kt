@@ -1,6 +1,17 @@
 package io.github.artcraftandroid.capcraft.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
+import io.github.artcraftandroid.capcraft.R
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -105,5 +116,40 @@ fun Progress(fraction: Float, modifier: Modifier = Modifier, color: Color = Pale
     val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(240, easing = Settle), label = "progress")
     Box(modifier.height(8.dp).clip(CircleShape).background(track)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(shown).clip(CircleShape).background(color))
+    }
+}
+
+/**
+ * The app's icon while the engine starts: it pops in on a spring, then breathes over a ring that spreads and fades,
+ * in place of a bare spinner.
+ */
+@Composable
+fun AppIconLoader(modifier: Modifier = Modifier) {
+    val entry = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { entry.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow)) }
+    val loop = rememberInfiniteTransition(label = "icon")
+    val breath by loop.animateFloat(1f, 1.07f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val ring by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1700, easing = LinearOutSlowInEasing)), label = "ring")
+    val tint = Palette.Accent
+    Box(modifier.size(176.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(tint.copy(alpha = (1f - ring) * 0.4f), radius = size.minDimension / 2f * (0.55f + 0.45f * ring), style = Stroke(3.dp.toPx()))
+        }
+        Box(
+            Modifier.size(96.dp)
+                .graphicsLayer {
+                    val k = entry.value * breath
+                    scaleX = k
+                    scaleY = k
+                    alpha = entry.value.coerceIn(0f, 1f)
+                }
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color.Black)
+                .border(1.dp, Palette.Divider, RoundedCornerShape(28.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // the launcher's foreground is drawn for a 66dp safe zone in a 108dp square: scaled up to fill the tile
+            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(150.dp))
+        }
     }
 }

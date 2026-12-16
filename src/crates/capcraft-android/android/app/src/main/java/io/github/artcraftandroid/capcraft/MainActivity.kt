@@ -112,7 +112,7 @@ private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
 @Composable
 private fun Loading() {
     Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.Center) {
-        LoadingIndicator()
+        io.github.artcraftandroid.capcraft.ui.AppIconLoader()
     }
 }
 
